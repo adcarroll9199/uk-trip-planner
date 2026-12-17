@@ -244,3 +244,138 @@ describe('bookings, todo, places', () => {
     await page.context().close();
   });
 });
+
+const TRIP = {
+  settings: { name: 'Britain', start: '2027-06-01', end: '2027-06-05' },
+  lodging: [{ id: 'l1', name: 'Test Inn', address: '1 High St', checkIn: '2027-06-01', checkOut: '2027-06-03', checkInTime: '15:00', confirmation: 'CONF99', loc: { lat: 51.5, lng: -0.1 } }],
+  flights: [{ id: 'f1', airline: 'BA', number: 'BA117', fromName: 'LHR', toName: 'JFK', departDate: '2027-06-02', departTime: '09:00', arriveDate: '2027-06-02', fromLoc: { lat: 51.47, lng: -0.45 }, toLoc: { lat: 40.64, lng: -73.78 } }],
+  places: [
+    { id: 'p1', name: 'Tower', type: 'sight', mustSee: true, day: '2027-06-02', loc: { lat: 51.508, lng: -0.076 } },
+    { id: 'p2', name: 'Loose Castle', type: 'sight', loc: { lat: 52, lng: -1 } },
+    { id: 'p3', name: 'No Loc Place', type: 'food' },
+  ],
+};
+
+async function tripPage(seed, now) {
+  const page = await newPage();
+  await page.context().route(/tile\.openstreetmap\.org|nominatim/, (r) => r.abort());
+  await page.clock.setFixedTime(new Date(now));
+  await page.addInitScript((s) => { localStorage.setItem('tripName:demo', 'Traveler 1'); window.__seed = s; }, seed);
+  await page.goto(base + '#demo');
+  return page;
+}
+
+describe('map, today, itinerary', () => {
+  test('today: tonight lodging card and day entries', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await page.getByText('Tonight').waitFor();
+    const card = page.locator('.tonight');
+    await card.getByText('Test Inn').waitFor();
+    await card.getByText('CONF99').waitFor();
+    await card.getByText('1 High St').waitFor();
+    await page.getByText('Flight BA117 LHR→JFK 09:00').waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('today: countdown before trip', async () => {
+    const page = await tripPage({ ...TRIP, todos: [{ id: 't1', text: 'Buy adapters' }] }, '2027-05-28T10:00:00');
+    await page.getByText('4 days to go').waitFor();
+    await page.getByText('Buy adapters').waitFor();
+    await page.context().close();
+  });
+
+  test('today: complete after, prompt when unset', async () => {
+    let page = await tripPage(TRIP, '2027-06-20T10:00:00');
+    await page.getByText('Trip complete').waitFor();
+    await page.context().close();
+    page = await tripPage({ settings: {} }, '2027-06-20T10:00:00');
+    await page.getByRole('button', { name: 'Set trip dates' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+    await page.context().close();
+  });
+
+  test('map: renders pins, filters, survives store changes', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await tab(page, 'Map');
+    await page.locator('.leaflet-container').waitFor();
+    assert.equal(await page.locator('.pin').count(), 5); // inn, tower, castle, 2 airports
+    assert.equal(await page.locator('.pin.pin-sight.must').count(), 1);
+    assert.ok((await page.locator('.pin.must').first().textContent()).includes('★'));
+    await page.getByRole('button', { name: 'Airport' }).click();
+    assert.equal(await page.locator('.pin').count(), 3);
+    await page.getByRole('button', { name: 'Airport' }).click();
+    await page.getByLabel('Day').selectOption('Unscheduled');
+    assert.equal(await page.locator('.pin').count(), 1);
+    await page.getByLabel('Day').selectOption('');
+    // map instance survives a store change
+    await page.evaluate(() => { document.querySelector('.leaflet-container').dataset.keep = '1'; });
+    await tab(page, 'Places');
+    await tab(page, 'Map');
+    await page.locator('.leaflet-container').waitFor();
+    // popup with edit + directions (hide overlapping London pins first)
+    await page.getByRole('button', { name: 'Airport' }).click();
+    await page.getByRole('button', { name: 'Lodging' }).click();
+    await page.locator('.pin.pin-sight.must').click();
+    const pop = page.locator('.leaflet-popup');
+    await pop.getByText('Tower').waitFor();
+    const href = await pop.getByRole('link', { name: 'Directions' }).getAttribute('href');
+    assert.ok(href.startsWith('https://www.google.com/maps/dir/?api=1&destination=51.508,'));
+    await pop.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('dialog', { name: 'Edit place' }).waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('map: right click adds a place with location', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await tab(page, 'Map');
+    await page.locator('.leaflet-container').click({ button: 'right', position: { x: 300, y: 250 } });
+    const dlg = page.getByRole('dialog', { name: 'Add place' });
+    await dlg.waitFor();
+    await dlg.getByLabel('Name', { exact: true }).fill('Dropped');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.pin').length === 6);
+    await page.context().close();
+  });
+
+  test('location widget: search results fill the field', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await page.context().route(/nominatim/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify([{ display_name: 'Edinburgh Castle, Edinburgh', lat: '55.9486', lon: '-3.1999' }]) }));
+    await tab(page, 'Places');
+    await page.getByRole('button', { name: 'Add place' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Add place' });
+    await dlg.getByLabel('Name', { exact: true }).fill('Dun Keep');
+    await dlg.getByLabel('Search places').fill('edinburgh castle');
+    await dlg.getByRole('button', { name: /Edinburgh Castle/ }).click();
+    await dlg.getByText('55.9486').waitFor();
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await page.locator('.card', { hasText: 'Dun Keep' }).waitFor();
+    await tab(page, 'Map');
+    await page.waitForFunction(() => document.querySelectorAll('.pin').length === 6);
+    await page.context().close();
+  });
+
+  test('location widget: network failure message', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await tab(page, 'Places');
+    await page.getByRole('button', { name: 'Add place' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Add place' });
+    await dlg.getByLabel('Search places').fill('somewhere');
+    await dlg.getByText('Search needs a connection').waitFor();
+    await page.context().close();
+  });
+
+  test('itinerary: 5 day sections plus Unscheduled', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await tab(page, 'Itinerary');
+    await page.getByRole('heading', { level: 2, name: 'Unscheduled' }).waitFor();
+    assert.equal(await page.locator('#view section.day').count(), 5);
+    await page.getByRole('heading', { level: 2, name: 'Wed 2 Jun' }).waitFor();
+    await page.locator('section.day', { hasText: 'Wed 2 Jun' }).getByText('Staying at Test Inn').waitFor();
+    await page.locator('section.unscheduled', { hasText: 'Loose Castle' }).waitFor();
+    await page.locator('section.unscheduled', { hasText: 'No Loc Place' }).waitFor();
+    await page.context().close();
+  });
+});

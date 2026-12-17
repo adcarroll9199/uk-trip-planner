@@ -99,3 +99,30 @@ test('localISODate uses local fields', () => {
   assert.equal(localISODate(new Date(2027, 5, 3, 23, 59)), '2027-06-03');
   assert.equal(localISODate(new Date(2027, 0, 9)), '2027-01-09');
 });
+
+import { allPins } from '../js/pins.js';
+
+test('allPins gathers pins and skips items without a location', () => {
+  const data = {
+    places: [
+      { id: 'p1', name: 'Tower', type: 'sight', mustSee: true, day: '2027-06-02', loc: { lat: 51.5, lng: -0.07 } },
+      { id: 'p2', name: 'No loc', loc: '' },
+      { id: 'p3', name: 'Bad', loc: { lat: 'x', lng: 1 } },
+      { id: 'p4', name: 'Typeless', loc: { lat: 52, lng: -1 } },
+    ],
+    lodging: [{ id: 'l1', name: 'Inn', checkIn: '2027-06-01', loc: { lat: 51, lng: 0 } }, { id: 'l2', name: 'Nowhere' }],
+    cars: [{ id: 'c1', company: 'Hertz', pickupDate: '2027-06-01', returnDate: '2027-06-05', pickupLoc: { lat: 1, lng: 2 }, returnLoc: { lat: 3, lng: 4 } }],
+    flights: [{ id: 'f1', number: 'BA1', fromLoc: { lat: 5, lng: 6 }, toLoc: null, departDate: '2027-06-01', arriveDate: '2027-06-02' }],
+  };
+  const pins = allPins(data);
+  assert.equal(pins.length, 6);
+  assert.equal(new Set(pins.map((p) => p.id)).size, 6);
+  const tower = pins.find((p) => p.title === 'Tower');
+  assert.deepEqual([tower.type, tower.mustSee, tower.day, tower.coll, tower.itemId], ['sight', true, '2027-06-02', 'places', 'p1']);
+  assert.equal(pins.find((p) => p.title === 'Typeless').type, 'other');
+  assert.equal(pins.find((p) => p.title === 'Typeless').day, null);
+  assert.equal(pins.find((p) => p.coll === 'lodging').type, 'lodging');
+  assert.deepEqual(pins.filter((p) => p.type === 'car').map((p) => p.day), ['2027-06-01', '2027-06-05']);
+  assert.deepEqual(pins.filter((p) => p.type === 'airport').map((p) => p.day), ['2027-06-01']);
+  assert.deepEqual(allPins({}), []);
+});
