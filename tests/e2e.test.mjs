@@ -214,6 +214,19 @@ describe('bookings, todo, places', () => {
     await page.context().close();
   });
 
+  test('todo: checkbox is small but keeps a 44px tap area', async () => {
+    const page = await demoPage({ todos: [{ text: 'Pack chargers', done: false }] });
+    await tab(page, 'To-do');
+    const box = await page.getByRole('checkbox').first().boundingBox();
+    const tap = await page.locator('.todo .tick').first().boundingBox();
+    assert.ok(box.width <= 24 && box.height <= 24, 'box ' + JSON.stringify(box));
+    assert.ok(tap.width >= 44 && tap.height >= 44, 'tap ' + JSON.stringify(tap));
+    // Tapping the edge of the tap area (not the box itself) still ticks it
+    await page.mouse.click(tap.x + 3, tap.y + 3);
+    assert.equal(await page.getByRole('checkbox').first().isChecked(), true);
+    await page.context().close();
+  });
+
   test('ideas: Add Stonehenge appears in My Places', async () => {
     const page = await demoPage();
     await tab(page, 'Places');

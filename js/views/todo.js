@@ -36,7 +36,7 @@ export function render(root, store) {
     cb.addEventListener('change', () => store.update('todos', t.id, { done: cb.checked }));
     const meta = [t.assignee, t.due && 'due ' + t.due].filter(Boolean);
     return el('li', { class: 'todo' + (t.done ? ' done' : '') },
-      cb,
+      el('label', { class: 'tick' }, cb), // big invisible tap area around a small box
       el('button', { type: 'button', class: 'todo-text', text: t.text || '(untitled)', onclick: () => edit(store, t) }),
       meta.length ? el('span', { class: 'meta muted', text: meta.join(' · ') }) : null,
     );
