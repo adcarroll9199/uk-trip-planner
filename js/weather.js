@@ -81,3 +81,28 @@ export async function fetchForecast({ lat, lng }) {
   if (!res.ok) throw new Error('Forecast unavailable');
   return res.json();
 }
+
+// "Town, Region" from a Nominatim reverse-lookup address, e.g. "Bath, England". '' if nothing usable.
+export function placeLabelFromNominatim(a) {
+  if (!a) return '';
+  const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.suburb || a.city_district || a.county || '';
+  const region = a.state || a.region || a.country || '';
+  return joinPlace(town, region);
+}
+
+// Same idea for BigDataCloud's free reverse lookup (the backup service)
+export function placeLabelFromBigDataCloud(j) {
+  if (!j) return '';
+  return joinPlace(j.city || j.locality || '', j.principalSubdivision || j.countryName || '');
+}
+
+function joinPlace(town, region) {
+  if (!town) return ''; // a region alone ("England") is too vague to be useful
+  return region && region !== town ? `${town}, ${region}` : town;
+}
+
+// Last resort when no lookup service answers: "51.38°N, 2.36°W"
+export function coordsLabel({ lat, lng }) {
+  const f = (v, pos, neg) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? pos : neg}`;
+  return `${f(lat, 'N', 'S')}, ${f(lng, 'E', 'W')}`;
+}

@@ -119,7 +119,7 @@ On the trip, anything you've already looked at still works with no signal, and c
 
 ### Weather on the Today screen
 
-The **Today** screen shows the forecast for wherever you are: the temperature now, today's high and low, the chance of rain, and the next 8 hours. The first time, tap **Show my local weather** and allow location when your phone asks. Your location is only used to look up the weather and is not saved to the shared trip. If location is turned off, the app shows the forecast for tonight's hotel instead. Without signal, it keeps showing the last forecast it got and tells you what time that was. Tap **°F → °C** to switch units (each phone remembers its own choice). The forecast comes from the free Open-Meteo service.
+The **Today** screen shows the forecast for wherever you are: the temperature now, today's high and low, the chance of rain, and the next 8 hours, with a 📍 showing the town you're in (e.g. "Bath, England"). The first time, tap **Show my local weather** and allow location when your phone asks. Your location is only used to look up the weather and is not saved to the shared trip. If location is turned off, the app shows the forecast for tonight's hotel instead. Without signal, it keeps showing the last forecast it got and tells you what time that was. Tap **°F → °C** to switch units (each phone remembers its own choice). The forecast comes from the free Open-Meteo service.
 
 ## Keep it private
 

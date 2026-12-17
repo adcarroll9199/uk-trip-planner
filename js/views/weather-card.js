@@ -2,7 +2,7 @@
 // Uses the device's location (with permission); falls back to tonight's hotel if location is off.
 // The last forecast is kept on the device so it still shows (marked as older) without signal.
 import { el } from '../ui.js';
-import { summarizeForecast, formatTemp, defaultUnit, distanceKm, fetchForecast } from '../weather.js';
+import { summarizeForecast, formatTemp, defaultUnit, distanceKm, fetchForecast, coordsLabel } from '../weather.js';
 import { placeName } from '../geocode.js';
 import { hasLoc } from '../pins.js';
 
@@ -16,6 +16,19 @@ const state = { status: 'idle', source: null, loc: null, place: '', json: null, 
 let started = false;
 let node = null;
 let getFallback = () => null;
+let naming = false;      // a town-name lookup is in progress
+let lastNameTry = 0;     // when we last tried (so a failed lookup is retried, but not constantly)
+
+// Looks up the town name for the current forecast location if we don't have one yet
+async function ensureName() {
+  if (state.place || !state.loc || naming || Date.now() - lastNameTry < 60 * 1000) return;
+  naming = true; lastNameTry = Date.now();
+  const loc = state.loc;
+  try {
+    const place = await placeName(loc);
+    if (place && state.loc === loc) { set({ place }); writeCache(); }
+  } finally { naming = false; }
+}
 
 function readCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch { return null; }
@@ -34,17 +47,15 @@ function set(patch) {
 async function loadFor(loc, source) {
   const fresh = state.json && state.source === source && Date.now() - state.at < FRESH_MS
     && state.loc && distanceKm(state.loc, loc) < MOVED_KM;
-  if (fresh) return set({ status: 'ready', stale: false });
+  if (fresh) { set({ status: 'ready', stale: false }); return ensureName(); }
   set({ status: state.json ? 'ready' : 'loading', note: 'Updating…' });
   try {
     const json = await fetchForecast(loc);
     const samePlace = state.loc && distanceKm(state.loc, loc) < MOVED_KM;
     set({ status: 'ready', source, loc, json, at: Date.now(), stale: false, note: '', place: samePlace ? state.place : '' });
     writeCache();
-    if (!state.place) {
-      const place = await placeName(loc);
-      if (place) { set({ place }); writeCache(); }
-    }
+    if (!samePlace) lastNameTry = 0; // new spot: look its name up straight away
+    ensureName();
   } catch {
     if (state.json) set({ status: 'ready', stale: true, note: '' });
     else set({ status: 'error', note: 'Couldn\u2019t get the forecast. Check your connection and try again.' });
@@ -89,6 +100,7 @@ export function weatherCard(fallback) {
     // Coming back to the screen later: refresh quietly
     if (state.source === 'here') locate(); else useFallback('');
   }
+  ensureName(); // retry a missing town name (e.g. it failed while offline)
   node = build();
   return node;
 }
@@ -105,8 +117,10 @@ function build() {
     text: u === 'C' ? '°C → °F' : '°F → °C',
     onclick: () => { localStorage.setItem(UNIT_KEY, u === 'C' ? 'F' : 'C'); set({}); },
   });
-  const where = state.source === 'here' ? (state.place || 'Your location')
-    : state.source ? 'Tonight\u2019s hotel' + (state.place ? ' · ' + state.place : '') : '';
+  // Name the place: "Bath, England"; while unknown, the coordinates (never a vague "Your location")
+  const placeText = state.place || (state.loc ? coordsLabel(state.loc) : '');
+  const where = state.source === 'here' ? placeText
+    : state.source ? 'Tonight\u2019s hotel' + (placeText ? ' · ' + placeText : '') : '';
   card.append(el('div', { class: 'wx-head' },
     el('h2', { text: 'Weather' }),
     where ? el('span', { class: 'wx-where muted', text: '📍 ' + where }) : null,
@@ -120,8 +134,8 @@ function build() {
       el('span', { class: 'wx-temp', text: formatTemp(s.current.temp, u) }),
       el('div', { class: 'wx-desc' },
         el('div', { class: 'wx-label', text: s.current.label }),
-        t ? el('div', { class: 'muted', text: `High ${formatTemp(t.hi, u)} · Low ${formatTemp(t.lo, u)}` }) : null,
-        t && t.rain != null ? el('div', { class: 'muted', text: `Chance of rain ${t.rain}%` }) : null)));
+        t ? el('div', { class: 'muted', text: `High\u00a0${formatTemp(t.hi, u)} · Low\u00a0${formatTemp(t.lo, u)}` }) : null, // \u00a0 keeps label + number together
+        t && t.rain != null ? el('div', { class: 'muted', text: `Chance of rain\u00a0${t.rain}%` }) : null)));
     if (s.hours.length) {
       card.append(el('ol', { class: 'wx-hours', 'aria-label': 'Next hours' }, s.hours.map((h, i) => (i === 0 ? { ...h, temp: s.current.temp, icon: s.current.icon, label: s.current.label } : h)).map((h, i) => el('li', {},
         el('span', { class: 'wx-h-time', text: i === 0 ? 'Now' : h.time }),

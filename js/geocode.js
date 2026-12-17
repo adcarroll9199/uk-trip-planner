@@ -1,6 +1,7 @@
 import { el } from './ui.js';
 import { fieldRenderers } from './ui.js';
 import { hasLoc } from './pins.js';
+import { placeLabelFromNominatim, placeLabelFromBigDataCloud } from './weather.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastReq = -Infinity;
@@ -12,15 +13,22 @@ async function nominatimSlot() {
   if (wait > 0) await sleep(wait);
 }
 
-// Town/city name for a point, e.g. "Bath". Resolves '' on any failure.
+// "Town, Region" for a point, e.g. "Bath, England". Tries OpenStreetMap's Nominatim first,
+// then BigDataCloud's free lookup as a backup. Resolves '' if neither answers.
 export async function placeName({ lat, lng }) {
   try {
     await nominatimSlot();
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lng}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) return '';
-    const a = (await res.json()).address || {};
-    return a.city || a.town || a.village || a.hamlet || a.county || '';
-  } catch { return ''; }
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=${lat}&lon=${lng}`, { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const name = placeLabelFromNominatim((await res.json()).address);
+      if (name) return name;
+    }
+  } catch { /* try the backup */ }
+  try {
+    const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
+    if (res.ok) return placeLabelFromBigDataCloud(await res.json());
+  } catch { /* no name available */ }
+  return '';
 }
 
 // Throws on network/HTTP failure.

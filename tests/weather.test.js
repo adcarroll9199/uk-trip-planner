@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeCode, summarizeForecast, formatTemp, defaultUnit, distanceKm } from '../js/weather.js';
+import { describeCode, summarizeForecast, formatTemp, defaultUnit, distanceKm, placeLabelFromNominatim, placeLabelFromBigDataCloud, coordsLabel } from '../js/weather.js';
 
 // A trimmed Open-Meteo response (timezone=auto, so times are local to the place)
 const SAMPLE = {
@@ -70,4 +70,25 @@ test('distanceKm measures roughly correct distances', () => {
   const d = distanceKm({ lat: 51.5074, lng: -0.1278 }, { lat: 51.4545, lng: -2.5879 }); // London → Bristol
   assert.ok(d > 165 && d < 175, String(d));
   assert.equal(Math.round(distanceKm({ lat: 1, lng: 1 }, { lat: 1, lng: 1 })), 0);
+});
+
+test('placeLabelFromNominatim names the town and region', () => {
+  assert.equal(placeLabelFromNominatim({ city: 'Bath', state: 'England', country: 'United Kingdom' }), 'Bath, England');
+  assert.equal(placeLabelFromNominatim({ village: 'Glenfinnan', county: 'Highland', state: 'Scotland' }), 'Glenfinnan, Scotland');
+  assert.equal(placeLabelFromNominatim({ suburb: 'Covent Garden', city: 'London', state: 'England' }), 'London, England');
+  assert.equal(placeLabelFromNominatim({ county: 'Wiltshire', state: 'England' }), 'Wiltshire, England');
+  assert.equal(placeLabelFromNominatim({ city: 'Singapore', country: 'Singapore' }), 'Singapore');
+  assert.equal(placeLabelFromNominatim({}), '');
+  assert.equal(placeLabelFromNominatim(undefined), '');
+});
+
+test('placeLabelFromBigDataCloud names the town and region', () => {
+  assert.equal(placeLabelFromBigDataCloud({ city: 'San Jose', locality: 'San Jose', principalSubdivision: 'California' }), 'San Jose, California');
+  assert.equal(placeLabelFromBigDataCloud({ city: '', locality: 'Amesbury', principalSubdivision: 'England' }), 'Amesbury, England');
+  assert.equal(placeLabelFromBigDataCloud({}), '');
+});
+
+test('coordsLabel is a readable fallback', () => {
+  assert.equal(coordsLabel({ lat: 51.381, lng: -2.359 }), '51.38°N, 2.36°W');
+  assert.equal(coordsLabel({ lat: -33.868, lng: 151.209 }), '33.87°S, 151.21°E');
 });

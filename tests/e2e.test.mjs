@@ -516,7 +516,8 @@ describe('weather on Today', () => {
   // The real services allow other sites to read their answers; the fakes must say so too
   const CORS = { 'access-control-allow-origin': '*' };
 
-  async function weatherPage({ allowLocation, forecast = true, size } = {}) {
+  // names: which town-name service answers — 'osm' (main), 'bdc' (backup) or 'none'
+  async function weatherPage({ allowLocation, forecast = true, size, names = 'osm' } = {}) {
     const page = await newPage({
       locale: 'en-GB',
       ...(size ? { viewport: size } : {}),
@@ -525,7 +526,12 @@ describe('weather on Today', () => {
     const ctx = page.context();
     page.forecastCalls = 0;
     await ctx.route(/tile\.openstreetmap\.org|nominatim\.openstreetmap\.org\/search/, (r) => r.abort());
-    await ctx.route(/nominatim\.openstreetmap\.org\/reverse/, (r) => r.fulfill({ json: { address: { city: 'Bath' } }, headers: CORS }));
+    await ctx.route(/nominatim\.openstreetmap\.org\/reverse/, (r) => (names === 'osm'
+      ? r.fulfill({ json: { address: { city: 'Bath', county: 'Somerset', state: 'England', country: 'United Kingdom' } }, headers: CORS })
+      : r.abort()));
+    await ctx.route(/api\.bigdatacloud\.net/, (r) => (names === 'bdc'
+      ? r.fulfill({ json: { city: 'Bath', locality: 'Bath', principalSubdivision: 'England' }, headers: CORS })
+      : r.abort()));
     await ctx.route(/api\.open-meteo\.com/, (r) => { page.forecastCalls++; return forecast ? r.fulfill({ json: FORECAST, headers: CORS }) : r.abort(); });
     await page.clock.setFixedTime(new Date('2027-06-03T10:15:00'));
     await page.addInitScript((s) => { localStorage.setItem('tripName:demo', 'Traveler 1'); window.__seed = s; }, TRIP);
@@ -545,7 +551,7 @@ describe('weather on Today', () => {
     await card.getByText('Partly cloudy').waitFor();
     await card.getByText('High 21°C · Low 11°C').waitFor();
     await card.getByText('Chance of rain 70%').waitFor();
-    await card.getByText('📍 Bath').waitFor();
+    await card.getByText('📍 Bath, England').waitFor();
     assert.equal(await card.locator('.wx-hours li').count(), 8);
     assert.deepEqual(page.errors, []);
     await page.context().close();
@@ -585,6 +591,20 @@ describe('weather on Today', () => {
     await page.context().close();
   });
 
+  test('the pin names the place even when the main lookup service is down', async () => {
+    const page = await weatherPage({ allowLocation: true, names: 'bdc' });
+    await page.locator('.weather').getByText('📍 Bath, England').waitFor();
+    await page.context().close();
+  });
+
+  test('with no lookup service at all, the pin shows coordinates instead of "Your location"', async () => {
+    const page = await weatherPage({ allowLocation: true, names: 'none' });
+    const card = page.locator('.weather');
+    await card.getByText('📍 51.38°N, 2.36°W').waitFor();
+    assert.equal(await card.getByText('Your location').count(), 0);
+    await page.context().close();
+  });
+
   test('fits without sideways scrolling on phone, tablet and laptop', async () => {
     for (const size of [{ width: 360, height: 740 }, { width: 820, height: 1180 }, { width: 1280, height: 800 }]) {
       const page = await weatherPage({ allowLocation: true, size });
@@ -593,6 +613,11 @@ describe('weather on Today', () => {
       assert.ok(overflow <= 0, `page scrolls sideways by ${overflow}px at ${size.width}px`);
       const box = await page.locator('.weather').boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= size.width, `card fits at ${size.width}px`);
+      // The place name must be shown in full, never cut off with "…"
+      const where = page.locator('.wx-where');
+      await where.getByText('Bath, England').waitFor();
+      const clipped = await where.evaluate((n) => n.scrollWidth > n.clientWidth);
+      assert.equal(clipped, false, `place name cut off at ${size.width}px`);
       await page.context().close();
     }
   });

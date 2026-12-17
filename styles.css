@@ -111,7 +111,9 @@ h2 { font-size: 1.1rem; margin: 16px 0 4px; }
 .card.weather { cursor: default; margin: 8px 0 16px; }
 .wx-head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .wx-head h2 { margin: 0; font-size: 1.1rem; }
-.wx-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phones: the place name gets its own full-width line under "Weather" so it's never cut off */
+.wx-where { order: 3; flex: 1 1 100%; overflow-wrap: anywhere; }
+@media (min-width: 600px) { .wx-where { order: 0; flex: 1 1 auto; min-width: 0; } }
 .wx-unit { margin-left: auto; }
 .wx-now { display: flex; align-items: center; gap: 12px; margin: 10px 0 6px; }
 .wx-icon { font-size: 2.6rem; line-height: 1; }
