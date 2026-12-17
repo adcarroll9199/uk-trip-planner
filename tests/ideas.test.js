@@ -14,3 +14,10 @@ test('idea links are unique', () => {
   const links = IDEAS.map((i) => i.link);
   assert.equal(new Set(links).size, links.length);
 });
+
+test('every idea has two short history & culture highlights', () => {
+  for (const i of IDEAS) {
+    assert.equal(i.facts?.length, 2, i.name);
+    for (const f of i.facts) assert.ok(f.length > 20 && f.length < 160, i.name + ': ' + f);
+  }
+});

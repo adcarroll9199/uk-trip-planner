@@ -1,4 +1,4 @@
-const SHELL = 'trip-shell-v11';
+const SHELL = 'trip-shell-v12';
 const TILES = 'trip-tiles-v1';
 const MAX_TILES = 1500;
 const SHELL_FILES = [

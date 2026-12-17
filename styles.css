@@ -56,6 +56,10 @@ nav a.active { color: var(--accent); font-weight: 600; }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin: 8px 0 16px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; }
 .card.idea { cursor: default; }
+.card .notes { white-space: pre-line; } /* keep line breaks typed in notes */
+.card .highlights { margin: 8px 0 2px; padding-left: 1.2em; font-size: .9rem; }
+.card .highlights li { margin: 3px 0; overflow-wrap: anywhere; }
+.card .highlights li::marker { color: var(--muted); }
 .card .more-info { display: inline-block; margin-top: 6px; padding: 4px 0; }
 .card h3 { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: anywhere; }
 .card .line { font-size: .95rem; overflow-wrap: anywhere; }

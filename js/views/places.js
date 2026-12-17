@@ -11,7 +11,7 @@ function placeCard(store, p) {
   const card = el('article', { class: 'card', tabindex: 0, role: 'button', 'aria-label': 'Edit ' + (p.name || 'place'), onclick: () => openPlace(store, p) },
     el('h3', {}, p.mustSee ? el('span', { class: 'star', 'aria-label': 'Must see', text: '★ ' }) : null, p.name || '(unnamed)'),
     el('div', { class: 'line muted', text: [p.type, when].filter(Boolean).join(' · ') }),
-    p.notes ? el('div', { class: 'line', text: p.notes }) : null,
+    p.notes ? el('div', { class: 'line notes', text: p.notes }) : null,
     p.link ? linkOrText(p.link, { class: 'line link' }) : null,
     p.editedBy ? el('div', { class: 'edited muted', text: 'edited by ' + p.editedBy }) : null,
   );
@@ -34,6 +34,9 @@ function mine(root, store) {
 }
 
 // "More info · hrp.org.uk ↗": opens the official page in a new tab.
+// Notes saved when an idea is added: the summary, then each highlight as a "• " line.
+const ideaNotes = (i) => [i.note, ...(i.facts || []).map((f) => '• ' + f)].join('\n');
+
 function moreInfo(i) {
   if (!/^https:\/\//.test(i.link || '')) return null;
   const site = new URL(i.link).hostname.replace(/^www\./, '');
@@ -53,11 +56,13 @@ function ideas(root, store) {
       return el('article', { class: 'card idea' },
         el('h3', { text: i.name }),
         el('div', { class: 'line', text: i.note }),
+        // History & culture highlights as a bulleted list
+        i.facts?.length ? el('ul', { class: 'highlights', 'aria-label': 'Highlights' }, i.facts.map((f) => el('li', { text: f }))) : null,
         moreInfo(i),
         el('div', { class: 'actions' }, el('button', {
           type: 'button', class: added ? '' : 'primary', disabled: added, text: added ? 'Added' : 'Add',
           'aria-label': (added ? 'Added ' : 'Add ') + i.name,
-          onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: i.note, link: i.link, mustSee: true }); },
+          onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: ideaNotes(i), link: i.link, mustSee: true }); },
         })));
     })));
   }

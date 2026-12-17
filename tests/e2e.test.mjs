@@ -237,10 +237,14 @@ describe('bookings, todo, places', () => {
     assert.equal(await info.getAttribute('target'), '_blank');
     assert.equal(await info.getAttribute('rel'), 'noopener');
     assert.equal(await page.locator('.card.idea').count(), await page.locator('.card.idea a.more-info').count());
+    assert.equal(await idea.locator('.highlights li').count(), 2);
+    assert.match(await idea.locator('.highlights').textContent(), /Wales/);
     await idea.getByRole('button', { name: 'Add' }).click();
     await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('button', { name: 'Added' }).waitFor();
     await page.getByRole('button', { name: 'My Places' }).click();
-    await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('link', { name: 'https://www.english-heritage.org.uk/visit/places/stonehenge/' }).waitFor();
+    const saved = page.locator('.card', { hasText: 'Stonehenge' });
+    await saved.getByRole('link', { name: 'https://www.english-heritage.org.uk/visit/places/stonehenge/' }).waitFor();
+    assert.match(await saved.locator('.notes').textContent(), /\n• Built in stages/);
     await page.context().close();
   });
 
