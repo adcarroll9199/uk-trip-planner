@@ -6,6 +6,8 @@ const SHELL_FILES = [
   'js/app.js', 'js/ui.js', 'js/logic.js', 'js/store.js', 'js/config.js', 'js/views/settings.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -29,30 +31,41 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.hostname === 'nominatim.openstreetmap.org' || url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('firebaseio.com')) return;
   if (/(^|\.)tile\.openstreetmap\.org$/.test(url.hostname)) {
-    e.respondWith(caches.open(TILES).then(async (cache) => {
+    let doneBg;
+    e.waitUntil(new Promise((r) => { doneBg = r; }));
+    const cachedFetch = async () => {
+      const cache = await caches.open(TILES);
       const hit = await cache.match(req);
-      const net = fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') e.waitUntil(cache.put(req, res.clone()).then(() => trim(cache)));
+      const refresh = async () => {
+        const res = await fetch(req);
+        if (res.ok || res.type === 'opaque') { await cache.put(req, res.clone()); await trim(cache); }
         return res;
-      }).catch(() => hit);
-      return hit || net;
-    }));
+      };
+      if (hit) { refresh().catch(() => {}).finally(doneBg); return hit; }
+      return refresh().finally(doneBg);
+    };
+    const p = cachedFetch();
+    p.catch(doneBg);
+    e.respondWith(p);
     return;
   }
   if (url.href.startsWith('https://www.gstatic.com/firebasejs/')) {
-    e.respondWith(caches.open(SHELL).then(async (c) => {
+    e.respondWith((async () => {
+      const c = await caches.open(SHELL);
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) e.waitUntil(c.put(req, res.clone()));
+      if (res.ok) await c.put(req, res.clone());
       return res;
-    }));
+    })());
     return;
   }
   if (url.origin === location.origin) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(req, copy)); }
+    e.respondWith(caches.match(req, { ignoreSearch: true }).then(async (hit) => {
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) await (await caches.open(SHELL)).put(req, res.clone());
       return res;
-    })));
+    }));
   }
 });

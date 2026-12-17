@@ -139,4 +139,25 @@ describe('static assets', () => {
     assert.ok(ok);
     await page.context().close();
   });
+
+  test('service worker serves a cached OSM tile when the network is gone', async () => {
+    const page = await newPage({ serviceWorkers: 'allow' });
+    await page.addInitScript(() => localStorage.setItem('tripName:demo', 'Traveler 1'));
+    await page.goto(base + '#demo');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    const url = 'https://tile.openstreetmap.org/1/0/0.png';
+    const get = () => page.evaluate(async (u) => {
+      try { const r = await fetch(u); return r.ok ? (await r.blob()).size : -1; } catch { return -2; }
+    }, url);
+    await page.context().route(url, (r) => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png }));
+    assert.equal(await get(), png.length);
+    await page.waitForTimeout(300);
+    await page.context().unroute(url);
+    await page.context().route(url, (r) => r.abort());
+    assert.equal(await get(), png.length);
+    await page.context().close();
+  });
 });
