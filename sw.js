@@ -32,10 +32,20 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(TILES).then(async (cache) => {
       const hit = await cache.match(req);
       const net = fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') { cache.put(req, res.clone()).then(() => trim(cache)); }
+        if (res.ok || res.type === 'opaque') e.waitUntil(cache.put(req, res.clone()).then(() => trim(cache)));
         return res;
       }).catch(() => hit);
       return hit || net;
+    }));
+    return;
+  }
+  if (url.href.startsWith('https://www.gstatic.com/firebasejs/')) {
+    e.respondWith(caches.open(SHELL).then(async (c) => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) e.waitUntil(c.put(req, res.clone()));
+      return res;
     }));
     return;
   }

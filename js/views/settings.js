@@ -6,9 +6,12 @@ async function copyLink() {
     await navigator.clipboard.writeText(link);
     toast('Link copied');
   } catch {
-    const input = el('input', { type: 'text', readonly: true, class: 'share-input', 'aria-label': 'Share link', value: link });
-    const box = el('div', { class: 'share-fallback' }, el('p', { text: 'Copy this link:' }), input);
-    document.getElementById('view').append(box);
+    let input = document.getElementById('share-link');
+    if (!input) {
+      input = el('input', { id: 'share-link', type: 'text', readonly: true, class: 'share-input', 'aria-label': 'Share link' });
+      document.getElementById('view').append(el('div', { class: 'share-fallback' }, el('p', { text: 'Copy this link:' }), input));
+    }
+    input.value = link;
     input.focus(); input.select();
     toast('Select and copy the link');
   }

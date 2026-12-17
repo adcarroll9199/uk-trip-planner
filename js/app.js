@@ -102,8 +102,16 @@ async function boot(code) {
   }
 
   let askedOnce = false;
+  let renderPending = false;
+  view.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (renderPending && !view.contains(document.activeElement)) { renderPending = false; render(); }
+    }, 0);
+  });
   store.subscribe(() => {
-    render();
+    const a = document.activeElement;
+    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) renderPending = true;
+    else render();
     if (!userName && !askedOnce && (store.data.settings.travelers || []).length) { askedOnce = true; askIdentity(); }
   });
   render();

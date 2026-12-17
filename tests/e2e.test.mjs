@@ -48,8 +48,11 @@ async function newPage(opts = {}) {
 
 describe('app shell', () => {
   test('no-hash: offers Start a new trip', async () => {
-    const page = await newPage();
+    const page = await newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(base);
+    const btn = await page.getByRole('button', { name: 'Start a new trip' }).boundingBox();
+    assert.ok(btn.y >= 0 && btn.y + btn.height <= 844, 'start button in viewport: ' + JSON.stringify(btn));
+    assert.equal(await page.locator('#nav').isVisible(), false);
     await page.getByRole('button', { name: 'Start a new trip' }).click();
     await page.waitForFunction(() => /^#[a-z0-9]{20,}$/.test(location.hash));
     await page.getByText('Firebase not set up yet. See README').waitFor();
