@@ -1,6 +1,6 @@
-:root { --bg:#fff; --fg:#111827; --muted:#6b7280; --card:#f3f4f6; --accent:#1e3a8a; --accent-fg:#fff; --border:#d1d5db; --danger:#b91c1c; --nav-h:60px; }
+:root { --bg:#fff; --fg:#111827; --muted:#6b7280; --card:#f3f4f6; --accent:#1e3a8a; --accent-fg:#fff; --border:#d1d5db; --danger:#b91c1c; --link:#1d4ed8; --nav-h:60px; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#111827; --fg:#f3f4f6; --muted:#9ca3af; --card:#1f2937; --accent:#3b82f6; --accent-fg:#fff; --border:#374151; --danger:#f87171; }
+  :root { --bg:#111827; --fg:#f3f4f6; --muted:#9ca3af; --card:#1f2937; --accent:#3b82f6; --accent-fg:#fff; --border:#374151; --danger:#f87171; --link:#93c5fd; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
@@ -11,6 +11,9 @@ button { cursor: pointer; background: var(--card); }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 button.danger { color: var(--danger); }
 .muted { color: var(--muted); }
+/* Links: theme-aware color with strong contrast on page and card backgrounds */
+a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+:where(a:visited) { color: var(--link); }
 h1 { margin: 0 0 8px; font-size: 1.5rem; }
 
 #app { display: flex; flex-direction: column; min-height: 100vh; }
@@ -90,3 +93,16 @@ h2 { font-size: 1.1rem; margin: 16px 0 4px; }
 .loc-map { height: 220px; border-radius: 8px; }
 .entries { padding-left: 20px; margin: 4px 0; }
 .countdown { font-size: 1.6rem; font-weight: 600; margin: 8px 0; }
+
+/* Itinerary + Today lists: each day is a card, each item its own row with a divider */
+.day, .unscheduled { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px 16px 12px; margin: 16px 0; }
+.day h2, .unscheduled h2 { font-size: 1.1rem; margin: 8px 0 4px; padding-bottom: 8px; border-bottom: 2px solid var(--accent); }
+.entries { list-style: none; margin: 4px 0; padding: 0; }
+.entries > li { display: flex; gap: 10px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.entries > li:last-child { border-bottom: 0; }
+.entries > li::before { content: '•'; flex: 0 0 1.4em; text-align: center; }
+.entry.flight::before, .entry.flight-arrive::before { content: '✈️'; }
+.entry.lodging-in::before, .entry.lodging-out::before { content: '🏨'; }
+.entry.car-pickup::before, .entry.car-return::before { content: '🚗'; }
+.entry.place::before { content: '📍'; }
+.day .stay { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--border); }
