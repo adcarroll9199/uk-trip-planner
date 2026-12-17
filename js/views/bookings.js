@@ -1,8 +1,8 @@
 import { el, copyText, linkOrText } from '../ui.js';
 import { editItem } from '../edit.js';
 
-const TABS = [['flights', 'Flights'], ['lodging', 'Lodging'], ['cars', 'Car']];
-let current = 'flights';
+const TABS = [['lodging', 'Lodging'], ['flights', 'Flights'], ['cars', 'Car']];
+let current = 'lodging'; // Lodging opens first
 
 const sortKey = {
   flights: (x) => (x.departDate || '9999') + ' ' + (x.departTime || ''),

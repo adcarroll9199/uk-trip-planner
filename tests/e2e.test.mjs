@@ -597,3 +597,17 @@ describe('weather on Today', () => {
     }
   });
 });
+
+describe('bookings tab order', () => {
+  test('Lodging is first and open by default, then Flights, then Car', async () => {
+    const page = await newPage();
+    await page.addInitScript(() => localStorage.setItem('tripName:demo', 'Traveler 1'));
+    await page.goto(base + '#demo');
+    await page.getByRole('link', { name: 'Bookings' }).first().click();
+    await page.getByRole('heading', { level: 1, name: 'Bookings' }).waitFor();
+    const labels = await page.locator('.subtabs button').allTextContents();
+    assert.deepEqual(labels, ['Lodging', 'Flights', 'Car']);
+    assert.equal(await page.getByRole('button', { name: 'Lodging' }).getAttribute('aria-pressed'), 'true');
+    await page.context().close();
+  });
+});
