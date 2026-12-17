@@ -5,11 +5,27 @@ import { hasLoc } from './pins.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastReq = -Infinity;
 
-// Throws on network/HTTP failure. Spaces requests >= 1s apart (Nominatim policy).
-async function searchRaw(q) {
+// Spaces all Nominatim requests >= 1s apart (their usage policy).
+async function nominatimSlot() {
   const wait = lastReq + 1100 - performance.now();
   lastReq = performance.now() + Math.max(0, wait);
   if (wait > 0) await sleep(wait);
+}
+
+// Town/city name for a point, e.g. "Bath". Resolves '' on any failure.
+export async function placeName({ lat, lng }) {
+  try {
+    await nominatimSlot();
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lng}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return '';
+    const a = (await res.json()).address || {};
+    return a.city || a.town || a.village || a.hamlet || a.county || '';
+  } catch { return ''; }
+}
+
+// Throws on network/HTTP failure.
+async function searchRaw(q) {
+  await nominatimSlot();
   const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=gb&q=' + encodeURIComponent(q);
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);

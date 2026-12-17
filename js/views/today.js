@@ -3,6 +3,7 @@ import { todayMode, localISODate, itemsForDay, lodgingForNight, sortTodos } from
 import { entryLabel, fmtDay } from '../entries.js';
 import { allPins, hasLoc, directionsUrl } from '../pins.js';
 import { mountMap } from './map.js';
+import { weatherCard } from './weather-card.js';
 
 let mini = null;
 
@@ -19,6 +20,8 @@ export function render(root, store, ctx) {
   const data = store.data;
   const m = todayMode(data.settings, localISODate(new Date()));
   root.append(el('h1', { text: 'Today' }));
+  // Forecast for where you are; falls back to tonight's hotel when location is off
+  root.append(weatherCard(() => lodgingForNight(data.lodging, localISODate(new Date()))));
 
   if (m.mode === 'unset') {
     root.append(el('p', { text: 'Set your trip dates to unlock the countdown and daily view.' }),

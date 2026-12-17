@@ -503,3 +503,97 @@ describe('review fixes', () => {
     await page.context().close();
   });
 });
+
+describe('weather on Today', () => {
+  // A fake Open-Meteo answer, timed to match the frozen clock (10:15 on 3 June 2027)
+  const hours = Array.from({ length: 48 }, (_, i) => `2027-06-0${3 + Math.floor(i / 24)}T${String(i % 24).padStart(2, '0')}:00`);
+  const FORECAST = {
+    current: { time: '2027-06-03T10:15', temperature_2m: 17.6, weather_code: 2, is_day: 1, wind_speed_10m: 12 },
+    hourly: { time: hours, temperature_2m: hours.map((_, i) => 10 + (i % 24) / 2), weather_code: hours.map(() => 61), precipitation_probability: hours.map(() => 60) },
+    daily: { time: ['2027-06-03', '2027-06-04'], temperature_2m_max: [21.4, 19], temperature_2m_min: [11.2, 10], precipitation_probability_max: [70, 40], weather_code: [61, 3] },
+  };
+
+  // The real services allow other sites to read their answers; the fakes must say so too
+  const CORS = { 'access-control-allow-origin': '*' };
+
+  async function weatherPage({ allowLocation, forecast = true, size } = {}) {
+    const page = await newPage({
+      locale: 'en-GB',
+      ...(size ? { viewport: size } : {}),
+      ...(allowLocation ? { permissions: ['geolocation'], geolocation: { latitude: 51.381, longitude: -2.359 } } : {}),
+    });
+    const ctx = page.context();
+    page.forecastCalls = 0;
+    await ctx.route(/tile\.openstreetmap\.org|nominatim\.openstreetmap\.org\/search/, (r) => r.abort());
+    await ctx.route(/nominatim\.openstreetmap\.org\/reverse/, (r) => r.fulfill({ json: { address: { city: 'Bath' } }, headers: CORS }));
+    await ctx.route(/api\.open-meteo\.com/, (r) => { page.forecastCalls++; return forecast ? r.fulfill({ json: FORECAST, headers: CORS }) : r.abort(); });
+    await page.clock.setFixedTime(new Date('2027-06-03T10:15:00'));
+    await page.addInitScript((s) => { localStorage.setItem('tripName:demo', 'Traveler 1'); window.__seed = s; }, TRIP);
+    await page.goto(base + '#demo');
+    return page;
+  }
+
+  test('asks before using location, then shows the local forecast', async () => {
+    const page = await weatherPage();
+    const card = page.locator('.weather');
+    await card.getByRole('button', { name: 'Show my local weather' }).waitFor();
+    assert.equal(page.forecastCalls, 0, 'no lookup before the person asks');
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: 51.381, longitude: -2.359 });
+    await card.getByRole('button', { name: 'Show my local weather' }).click();
+    await card.getByText('18°C').waitFor();
+    await card.getByText('Partly cloudy').waitFor();
+    await card.getByText('High 21°C · Low 11°C').waitFor();
+    await card.getByText('Chance of rain 70%').waitFor();
+    await card.getByText('📍 Bath').waitFor();
+    assert.equal(await card.locator('.wx-hours li').count(), 8);
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('loads straight away when location was already allowed; °F toggle sticks', async () => {
+    const page = await weatherPage({ allowLocation: true });
+    const card = page.locator('.weather');
+    await card.getByText('18°C').waitFor();
+    await card.getByRole('button', { name: 'Switch to °F' }).click();
+    await card.getByText('64°F').waitFor();
+    await page.reload();
+    await page.locator('.weather').getByText('64°F').waitFor();
+    await page.context().close();
+  });
+
+  test('without signal it keeps showing the last forecast, marked as older', async () => {
+    const page = await weatherPage({ allowLocation: true });
+    await page.locator('.weather').getByText('18°C').waitFor();
+    await page.context().unroute(/api\.open-meteo\.com/);
+    await page.context().route(/api\.open-meteo\.com/, (r) => r.abort());
+    await page.clock.setFixedTime(new Date('2027-06-03T11:30:00')); // > 30 min later: wants a refresh
+    await page.reload();
+    const card = page.locator('.weather');
+    await card.getByText(/No signal: showing the forecast from/).waitFor();
+    await card.getByText('18°C').waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('a failed first lookup shows a friendly message, not a broken card', async () => {
+    const page = await weatherPage({ allowLocation: true, forecast: false });
+    const card = page.locator('.weather');
+    await card.getByText(/Couldn’t get the forecast/).waitFor();
+    await card.getByRole('button', { name: 'Try again' }).waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('fits without sideways scrolling on phone, tablet and laptop', async () => {
+    for (const size of [{ width: 360, height: 740 }, { width: 820, height: 1180 }, { width: 1280, height: 800 }]) {
+      const page = await weatherPage({ allowLocation: true, size });
+      await page.locator('.weather').getByText('18°C').waitFor();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 0, `page scrolls sideways by ${overflow}px at ${size.width}px`);
+      const box = await page.locator('.weather').boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= size.width, `card fits at ${size.width}px`);
+      await page.context().close();
+    }
+  });
+});
