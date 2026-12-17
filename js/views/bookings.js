@@ -1,5 +1,5 @@
-import { el, toast, openForm } from '../ui.js';
-import { FIELDS, clean } from '../schema.js';
+import { el, copyText, linkOrText } from '../ui.js';
+import { editItem } from '../edit.js';
 
 const TABS = [['flights', 'Flights'], ['lodging', 'Lodging'], ['cars', 'Car']];
 let current = 'flights';
@@ -39,28 +39,6 @@ const describe = {
   }),
 };
 
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); }
-}
-
-function openItem(store, ctx, coll, item) {
-  openForm({
-    title: item ? 'Edit' : 'Add',
-    fields: FIELDS[coll],
-    values: item || {},
-    ctx: { travelers: store.data.settings.travelers || [] },
-    onSave: async (v) => {
-      const data = clean(v);
-      if (item) {
-        // Clearing a field should remove it: send explicit nulls only for keys that existed.
-        for (const k of Object.keys(item)) if (k in v && !(k in data)) data[k] = '';
-        await store.update(coll, item.id, data);
-      } else await store.add(coll, data);
-    },
-    onDelete: item ? () => store.remove(coll, item.id) : null,
-  });
-}
-
 export function render(root, store, ctx) {
   const rerender = () => { root.replaceChildren(); render(root, store, ctx); };
   const items = [...(store.data[current] || [])].sort((a, b) => sortKey[current](a).localeCompare(sortKey[current](b)));
@@ -72,7 +50,7 @@ export function render(root, store, ctx) {
       type: 'button', class: k === current ? 'active' : '', 'aria-pressed': k === current ? 'true' : 'false',
       text: l, onclick: () => { current = k; rerender(); },
     }))),
-    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', text: 'Add', 'aria-label': 'Add', onclick: () => openItem(store, ctx, current, null) })),
+    el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', text: 'Add', 'aria-label': 'Add', onclick: () => editItem(store, current, null) })),
   );
 
   if (!items.length) {
@@ -82,7 +60,7 @@ export function render(root, store, ctx) {
   const list = el('div', { class: 'cards' });
   for (const x of items) {
     const d = describe[current](x);
-    const card = el('article', { class: 'card', tabindex: 0, role: 'button', 'aria-label': 'Edit ' + d.title, onclick: () => openItem(store, ctx, current, x) },
+    const card = el('article', { class: 'card', tabindex: 0, role: 'button', 'aria-label': 'Edit ' + d.title, onclick: () => editItem(store, current, x) },
       el('h3', { text: d.title }),
       d.lines.filter(Boolean).map((l) => el('div', { class: 'line', text: l })),
     );
@@ -90,9 +68,10 @@ export function render(root, store, ctx) {
     if (x.confirmation) {
       card.append(el('div', { class: 'line conf' },
         el('span', { text: 'Confirmation: ' }), el('strong', { text: x.confirmation }),
-        el('button', { type: 'button', class: 'small', text: 'Copy', 'aria-label': 'Copy confirmation', onclick: (e) => { e.stopPropagation(); copy(x.confirmation); } }),
+        el('button', { type: 'button', class: 'small', text: 'Copy', 'aria-label': 'Copy confirmation', onclick: (e) => { e.stopPropagation(); copyText(x.confirmation); } }),
       ));
     }
+    if (x.link) card.append(linkOrText(x.link, { class: 'line link' }));
     if (x.editedBy) card.append(el('div', { class: 'edited muted', text: 'edited by ' + x.editedBy }));
     list.append(card);
   }

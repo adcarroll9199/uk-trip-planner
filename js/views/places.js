@@ -1,25 +1,10 @@
-import { el, openForm } from '../ui.js';
-import { FIELDS, clean } from '../schema.js';
+import { el, linkOrText } from '../ui.js';
+import { editItem } from '../edit.js';
 import { IDEAS } from '../ideas.js';
 
 let current = 'mine';
 
-function openPlace(store, p) {
-  openForm({
-    title: p ? 'Edit place' : 'Add place',
-    fields: FIELDS.places,
-    values: p ? { ...p } : { type: 'sight' },
-    onSave: async (v) => {
-      const data = clean(v);
-      data.mustSee = !!v.mustSee;
-      if (p) {
-        for (const k of Object.keys(p)) if (k in v && !(k in data)) data[k] = '';
-        await store.update('places', p.id, data);
-      } else await store.add('places', data);
-    },
-    onDelete: p ? () => store.remove('places', p.id) : null,
-  });
-}
+const openPlace = (store, p) => editItem(store, 'places', p, { type: 'sight' });
 
 function placeCard(store, p) {
   const when = [p.day, p.time].filter(Boolean).join(' ');
@@ -27,6 +12,7 @@ function placeCard(store, p) {
     el('h3', {}, p.mustSee ? el('span', { class: 'star', 'aria-label': 'Must see', text: '★ ' }) : null, p.name || '(unnamed)'),
     el('div', { class: 'line muted', text: [p.type, when].filter(Boolean).join(' · ') }),
     p.notes ? el('div', { class: 'line', text: p.notes }) : null,
+    p.link ? linkOrText(p.link, { class: 'line link' }) : null,
     p.editedBy ? el('div', { class: 'edited muted', text: 'edited by ' + p.editedBy }) : null,
   );
   card.addEventListener('keydown', (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); } });
@@ -59,7 +45,7 @@ function ideas(root, store) {
         el('div', { class: 'actions' }, el('button', {
           type: 'button', class: added ? '' : 'primary', disabled: added, text: added ? 'Added' : 'Add',
           'aria-label': (added ? 'Added ' : 'Add ') + i.name,
-          onclick: () => store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: i.note, mustSee: true }),
+          onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: i.note, mustSee: true }); },
         })));
     })));
   }

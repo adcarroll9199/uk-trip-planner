@@ -1,20 +1,12 @@
-import { el, openForm } from '../ui.js';
-import { FIELDS, clean } from '../schema.js';
+import { el } from '../ui.js';
+import { FIELDS } from '../schema.js';
+import { editItem } from '../edit.js';
 import { sortTodos } from '../logic.js';
 
 function edit(store, t) {
   const travelers = (store.data.settings.travelers || []).filter(Boolean);
   const fields = FIELDS.todos.map((f) => (f.key === 'assignee' ? { ...f, options: [['', 'Unassigned'], ...travelers] } : f));
-  openForm({
-    title: 'Edit to-do', fields, values: t, ctx: { travelers },
-    onSave: async (v) => {
-      const data = clean(v);
-      for (const k of ['assignee', 'due']) if (!(k in data)) data[k] = '';
-      data.done = !!v.done;
-      await store.update('todos', t.id, data);
-    },
-    onDelete: () => store.remove('todos', t.id),
-  });
+  editItem(store, 'todos', t, {}, { fields, ctx: { travelers } });
 }
 
 let refocus = false;

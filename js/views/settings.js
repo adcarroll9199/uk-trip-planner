@@ -1,4 +1,5 @@
 import { el, toast } from '../ui.js';
+import { diffPatch } from '../edit.js';
 
 async function copyLink() {
   const link = location.href;
@@ -35,10 +36,13 @@ export function render(root, store, ctx) {
   );
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await store.saveSettings({
-      name: name.value.trim(), start: start.value, end: end.value,
-      travelers: tInputs.map((i, n) => i.value.trim() || `Traveler ${n + 1}`),
-    });
+    // Only send what changed, so concurrent editors don't overwrite each other.
+    const patch = diffPatch({ name: s.name, start: s.start, end: s.end },
+      { name: name.value.trim(), start: start.value, end: end.value });
+    if (tInputs.some((i, n) => i.value.trim() !== travelers[n])) {
+      patch.travelers = tInputs.map((i, n) => i.value.trim() || `Traveler ${n + 1}`);
+    }
+    if (Object.keys(patch).length) await store.saveSettings(patch);
     toast('Saved');
   });
 
