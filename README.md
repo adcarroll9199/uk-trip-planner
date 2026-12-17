@@ -125,7 +125,7 @@ On the trip, anything you've already looked at still works with no signal, and c
 
 ## Updating the app
 
-If you change any file (for example editing the app's code), open `sw.js` and bump the `SHELL` version number (for example `'trip-shell-v3'` to `'trip-shell-v4'`) before you upload. Phones then pick up the new version the next time the app is opened after that.
+If you change any file (for example editing the app's code), open `sw.js` and bump the `SHELL` version number (for example `'trip-shell-v4'` to `'trip-shell-v5'`) before you upload. Phones then pick up the new version the next time the app is opened after that.
 
 ## For developers
 

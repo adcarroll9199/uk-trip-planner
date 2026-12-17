@@ -1,11 +1,11 @@
-const SHELL = 'trip-shell-v3';
+const SHELL = 'trip-shell-v4';
 const TILES = 'trip-tiles-v1';
 const MAX_TILES = 1500;
 const SHELL_FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/ui.js', 'js/logic.js', 'js/store.js', 'js/config.js', 'js/views/settings.js',
   'js/schema.js', 'js/ideas.js', 'js/views/bookings.js', 'js/views/todo.js', 'js/views/places.js',
-  'js/pins.js', 'js/entries.js', 'js/edit.js', 'js/geocode.js', 'js/views/map.js', 'js/views/today.js', 'js/views/itinerary.js',
+  'js/firestore-backend.js', 'js/pins.js', 'js/entries.js', 'js/edit.js', 'js/geocode.js', 'js/views/map.js', 'js/views/today.js', 'js/views/itinerary.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
@@ -13,7 +13,7 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(SHELL_FILES.map((f) => c.add(f)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(SHELL_FILES.map((f) => c.add(/^https?:/.test(f) ? f : new Request(f, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (e) => {
       const hit = await cache.match(req);
       const refresh = async () => {
         const res = await fetch(req);
-        if (res.ok || res.type === 'opaque') { await cache.put(req, res.clone()); await trim(cache); }
+        if (res.ok || res.type === 'opaque') { try { await cache.put(req, res.clone()); await trim(cache); } catch { /* quota: still return the response */ } }
         return res;
       };
       if (hit) { refresh().catch(() => {}).finally(doneBg); return hit; }
@@ -57,7 +57,7 @@ self.addEventListener('fetch', (e) => {
       const hit = await c.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) await c.put(req, res.clone());
+      if (res.ok) { try { await c.put(req, res.clone()); } catch { /* quota */ } }
       return res;
     })());
     return;
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then(async (hit) => {
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) await (await caches.open(SHELL)).put(req, res.clone());
+      if (res.ok) { try { await (await caches.open(SHELL)).put(req, res.clone()); } catch { /* quota */ } }
       return res;
     }));
   }

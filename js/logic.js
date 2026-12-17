@@ -60,7 +60,10 @@ export function itemsForDay(data, date) {
   const d = data || {};
   const out = [];
   const add = (kind, time, item) => out.push({ kind, time: time || null, item });
-  for (const f of d.flights || []) if (f.departDate === date) add('flight', f.departTime, f);
+  for (const f of d.flights || []) {
+    if (f.departDate === date) add('flight', f.departTime, f);
+    if (f.arriveDate && f.arriveDate !== f.departDate && f.arriveDate === date) add('flight-arrive', f.arriveTime, f);
+  }
   for (const l of d.lodging || []) {
     if (l.checkIn === date) add('lodging-in', l.checkInTime, l);
     if (l.checkOut === date) add('lodging-out', l.checkOutTime, l);

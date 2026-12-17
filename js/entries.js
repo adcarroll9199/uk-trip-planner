@@ -15,6 +15,10 @@ export function entryLabel({ kind, time, item }) {
       const route = item.fromName || item.toName ? ` ${item.fromName || '?'}→${item.toName || '?'}` : '';
       return `Flight ${item.number || item.airline || ''}`.trimEnd() + route + t;
     }
+    case 'flight-arrive': {
+      const route = item.fromName || item.toName ? ` ${item.fromName || '?'}→${item.toName || '?'}` : '';
+      return `Arrive: ${item.number || item.airline || 'flight'}` + route + t;
+    }
     case 'lodging-in': return `Check in: ${item.name || 'lodging'}${t}`;
     case 'lodging-out': return `Check out: ${item.name || 'lodging'}${t}`;
     case 'car-pickup': return `Pick up car: ${item.company || 'rental car'}${t}`;

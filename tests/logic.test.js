@@ -126,3 +126,19 @@ test('allPins gathers pins and skips items without a location', () => {
   assert.deepEqual(pins.filter((p) => p.type === 'airport').map((p) => p.day), ['2027-06-01']);
   assert.deepEqual(allPins({}), []);
 });
+
+test('itemsForDay: flight with a later arrive date adds an arrival entry', () => {
+  const f = { id: 'f', number: 'BA286', departDate: '2027-06-01', departTime: '18:00', arriveDate: '2027-06-02', arriveTime: '11:05' };
+  const d1 = itemsForDay({ flights: [f] }, '2027-06-01');
+  assert.deepEqual(d1.map((e) => e.kind), ['flight']);
+  const d2 = itemsForDay({ flights: [f] }, '2027-06-02');
+  assert.deepEqual(d2.map((e) => [e.kind, e.time]), [['flight-arrive', '11:05']]);
+  const same = { id: 'g', departDate: '2027-06-01', arriveDate: '2027-06-01' };
+  assert.equal(itemsForDay({ flights: [same] }, '2027-06-01').length, 1);
+});
+
+test('entryLabel: arrival', async () => {
+  const { entryLabel } = await import('../js/entries.js');
+  const item = { number: 'BA286', fromName: 'SFO', toName: 'LHR' };
+  assert.equal(entryLabel({ kind: 'flight-arrive', time: '11:05', item }), 'Arrive: BA286 SFO→LHR 11:05');
+});
