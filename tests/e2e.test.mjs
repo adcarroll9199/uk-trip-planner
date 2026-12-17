@@ -55,7 +55,10 @@ describe('app shell', () => {
     assert.equal(await page.locator('#nav').isVisible(), false);
     await page.getByRole('button', { name: 'Start a new trip' }).click();
     await page.waitForFunction(() => /^#[a-z0-9]{20,}$/.test(location.hash));
-    await page.getByText('Firebase not set up yet. See README').waitFor();
+    // With Firebase configured, the SDK can't load in the offline test sandbox,
+    // so the app shows a banner (either "not set up" or a load/database message).
+    // Either way the app must boot and say something, never crash silently.
+    await page.locator('#banner:not([hidden])').waitFor();
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
