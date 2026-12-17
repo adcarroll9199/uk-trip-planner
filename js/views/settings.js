@@ -1,0 +1,51 @@
+import { el, toast } from '../ui.js';
+
+async function copyLink() {
+  const link = location.href;
+  try {
+    await navigator.clipboard.writeText(link);
+    toast('Link copied');
+  } catch {
+    const input = el('input', { type: 'text', readonly: true, class: 'share-input', 'aria-label': 'Share link', value: link });
+    const box = el('div', { class: 'share-fallback' }, el('p', { text: 'Copy this link:' }), input);
+    document.getElementById('view').append(box);
+    input.focus(); input.select();
+    toast('Select and copy the link');
+  }
+}
+
+export function render(root, store, ctx) {
+  const s = store.data.settings || {};
+  const travelers = [0, 1, 2, 3, 4].map((i) => (s.travelers || [])[i] || '');
+  const name = el('input', { id: 'set_name', type: 'text', value: s.name || '' });
+  const start = el('input', { id: 'set_start', type: 'date', value: s.start || '' });
+  const end = el('input', { id: 'set_end', type: 'date', value: s.end || '' });
+  const tInputs = travelers.map((t, i) => el('input', { id: 'set_t' + i, type: 'text', 'aria-label': `Traveler ${i + 1} name`, value: t }));
+
+  const form = el('form', { class: 'settings-form' },
+    el('label', { class: 'field', for: 'set_name' }, el('span', { text: 'Trip name' }), name),
+    el('label', { class: 'field', for: 'set_start' }, el('span', { text: 'Start date' }), start),
+    el('label', { class: 'field', for: 'set_end' }, el('span', { text: 'End date' }), end),
+    el('h2', { text: 'Travelers' }),
+    ...tInputs.map((inp, i) => el('label', { class: 'field', for: inp.id }, el('span', { text: `Traveler ${i + 1}` }), inp)),
+    el('button', { type: 'submit', class: 'primary', text: 'Save' }),
+  );
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await store.saveSettings({
+      name: name.value.trim(), start: start.value, end: end.value,
+      travelers: tInputs.map((i, n) => i.value.trim() || `Traveler ${n + 1}`),
+    });
+    toast('Saved');
+  });
+
+  root.append(
+    el('h1', { text: 'Settings' }),
+    el('p', { class: 'muted', text: ctx.userName ? `You are: ${ctx.userName}` : 'You have not picked who you are yet.' }),
+    form,
+    el('div', { class: 'actions stack' },
+      el('button', { type: 'button', text: 'Copy share link', onclick: copyLink }),
+      el('button', { type: 'button', text: 'Change who I am', onclick: () => ctx.askIdentity() }),
+    ),
+  );
+}

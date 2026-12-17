@@ -1,0 +1,130 @@
+import { newTripCode, parseTripCode } from './logic.js';
+import { createStore, createMemoryBackend } from './store.js';
+import { firebaseConfig } from './config.js';
+import { el } from './ui.js';
+import { render as renderSettings } from './views/settings.js';
+
+export const TABS = [
+  ['today', 'Today', '☀'], ['itinerary', 'Itinerary', '☰'], ['map', 'Map', '⌖'],
+  ['bookings', 'Bookings', '✈'], ['places', 'Places', '★'], ['todo', 'To-do', '✓'], ['settings', 'Settings', '⚙'],
+];
+const EMPTY = {
+  today: 'Nothing to show yet.', itinerary: 'No itinerary yet.', map: 'The map is coming soon.',
+  bookings: 'No bookings yet.', places: 'No places yet.', todo: 'No to-dos yet.',
+};
+// Later tasks add: import { render as renderToday } from './views/today.js'; and list it here.
+const VIEWS = { settings: renderSettings };
+
+const DEFAULT_TRAVELERS = ['Traveler 1', 'Traveler 2', 'Traveler 3', 'Traveler 4', 'Traveler 5'];
+const defaultDemoSeed = { settings: { name: 'UK Trip (demo)', travelers: DEFAULT_TRAVELERS } };
+
+const $ = (id) => document.getElementById(id);
+
+function showStart() {
+  $('app').hidden = true;
+  document.body.append(el('main', { class: 'start' },
+    el('h1', { text: 'UK Trip Planner' }),
+    el('p', { text: 'Plan flights, lodging, cars, places and to-dos together.' }),
+    el('button', { class: 'primary', text: 'Start a new trip', onclick: () => { location.hash = newTripCode(); } }),
+    el('p', { class: 'muted' }, 'Or open a trip link someone shared with you.'),
+  ));
+}
+
+async function makeBackend(code) {
+  if (code === 'demo') {
+    const seed = window.__seed || defaultDemoSeed;
+    seed.settings = { ...(seed.settings || {}) };
+    if (!seed.settings.travelers) seed.settings.travelers = DEFAULT_TRAVELERS;
+    return createMemoryBackend(seed);
+  }
+  if (!firebaseConfig) {
+    const b = $('banner');
+    b.textContent = 'Firebase not set up yet. See README';
+    b.hidden = false;
+    return createMemoryBackend({ settings: { name: 'My trip', travelers: DEFAULT_TRAVELERS } });
+  }
+  const { createFirestoreBackend } = await import('./firestore-backend.js');
+  return createFirestoreBackend(firebaseConfig, code);
+}
+
+async function boot(code) {
+  const nameKey = 'tripName:' + code;
+  let userName = localStorage.getItem(nameKey) || '';
+  const store = createStore(await makeBackend(code), () => userName);
+  const view = $('view');
+  const nav = $('nav');
+  const ctx = {
+    userName,
+    go(tab, param) { currentTab = tab; ctx.param = param; render(); },
+    askIdentity,
+  };
+  let currentTab = 'today';
+
+  function buildNav() {
+    nav.replaceChildren(...TABS.map(([key, label, icon]) => el('a', {
+      href: '#', 'data-tab': key, class: key === currentTab ? 'active' : '',
+      'aria-current': key === currentTab ? 'page' : null,
+      onclick: (e) => { e.preventDefault(); currentTab = key; render(); },
+    }, el('span', { class: 'icon', 'aria-hidden': 'true', text: icon }), el('span', { class: 'label', text: label }))));
+  }
+
+  function render() {
+    buildNav();
+    ctx.userName = userName;
+    view.replaceChildren();
+    const fn = VIEWS[currentTab];
+    if (fn) fn(view, store, ctx);
+    else {
+      const label = TABS.find((t) => t[0] === currentTab)[1];
+      view.append(el('h1', { text: label }), el('p', { class: 'muted', text: EMPTY[currentTab] }));
+    }
+  }
+
+  // Identity dialog lives on body so view re-renders never touch it.
+  let identityDlg = null;
+  function askIdentity() {
+    if (identityDlg) return;
+    const names = (store.data.settings.travelers || []).filter(Boolean);
+    const dlg = el('dialog', { class: 'form-dialog', 'aria-label': 'Who are you?' },
+      el('h2', { text: 'Who are you?' }),
+      el('p', { class: 'muted', text: 'Edits you make will be labelled with this name on this device.' }),
+      el('div', { class: 'actions stack' }, names.map((n) => el('button', { type: 'button', text: n, onclick: () => {
+        userName = n;
+        localStorage.setItem(nameKey, n);
+        dlg.close(); dlg.remove(); identityDlg = null;
+        render();
+      } }))),
+    );
+    document.body.append(dlg);
+    dlg.addEventListener('cancel', (e) => { if (!userName) e.preventDefault(); else { dlg.remove(); identityDlg = null; } });
+    identityDlg = dlg;
+    dlg.showModal();
+  }
+
+  let askedOnce = false;
+  store.subscribe(() => {
+    render();
+    if (!userName && !askedOnce && (store.data.settings.travelers || []).length) { askedOnce = true; askIdentity(); }
+  });
+  render();
+  if (!userName && (store.data.settings.travelers || []).length) { askedOnce = true; askIdentity(); }
+
+  const badge = $('offline');
+  store.onStatus((s) => { badge.hidden = s !== 'offline'; });
+  window.addEventListener('offline', () => { badge.hidden = false; });
+  window.addEventListener('online', () => { badge.hidden = true; });
+}
+
+function main() {
+  const code = parseTripCode(location.hash);
+  if (!code) { showStart(); }
+  else boot(code).catch((e) => {
+    console.error(e);
+    const b = $('banner');
+    b.textContent = 'Could not load the trip: ' + e.message;
+    b.hidden = false;
+  });
+  window.addEventListener('hashchange', () => location.reload());
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+main();
