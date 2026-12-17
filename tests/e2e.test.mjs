@@ -161,3 +161,86 @@ describe('static assets', () => {
     await page.context().close();
   });
 });
+
+async function demoPage(seed) {
+  const page = await newPage();
+  await page.addInitScript((s) => {
+    localStorage.setItem('tripName:demo', 'Traveler 1');
+    if (s) window.__seed = s;
+  }, seed);
+  await page.goto(base + '#demo');
+  return page;
+}
+const tab = (page, name) => page.locator('nav').getByRole('link', { name }).click();
+
+describe('bookings, todo, places', () => {
+  test('lodging: add Test Inn and see card with confirmation', async () => {
+    const page = await demoPage();
+    await tab(page, 'Bookings');
+    await page.getByRole('button', { name: 'Lodging' }).click();
+    await page.getByRole('button', { name: 'Add' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Name', { exact: true }).fill('Test Inn');
+    await dlg.getByLabel('Confirmation').fill('ABC123');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await page.locator('.card', { hasText: 'Test Inn' }).getByText('ABC123').waitFor();
+    await page.locator('.card', { hasText: 'Test Inn' }).getByText('edited by Traveler 1').waitFor();
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('todo: add, assign, tick moves below unticked', async () => {
+    const page = await demoPage();
+    await tab(page, 'To-do');
+    const quick = page.getByLabel('Quick add to-do');
+    await quick.fill('Buy adapters');
+    await quick.press('Enter');
+    await quick.fill('Book tickets');
+    await quick.press('Enter');
+    await page.getByText('Buy adapters').click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Assignee').selectOption('Traveler 2');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await page.locator('.todo', { hasText: 'Buy adapters' }).getByText('Traveler 2').waitFor();
+    await page.locator('.todo', { hasText: 'Buy adapters' }).getByRole('checkbox').check();
+    await page.waitForFunction(() => {
+      const t = [...document.querySelectorAll('.todo')].map((n) => n.textContent);
+      return t.length === 2 && t[0].includes('Book tickets') && t[1].includes('Buy adapters');
+    });
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('ideas: Add Stonehenge appears in My Places', async () => {
+    const page = await demoPage();
+    await tab(page, 'Places');
+    await page.getByRole('button', { name: 'Ideas' }).click();
+    await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('button', { name: 'Add' }).click();
+    await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('button', { name: 'Added' }).waitFor();
+    await page.getByRole('button', { name: 'My Places' }).click();
+    await page.locator('.card', { hasText: 'Stonehenge' }).waitFor();
+    await page.context().close();
+  });
+
+  test('xss: place name renders literally', async () => {
+    const name = '<img src=x onerror=alert(1)>';
+    const page = await demoPage({ places: [{ name, type: 'sight' }] });
+    let dialogs = 0;
+    page.on('dialog', (d) => { dialogs++; d.dismiss(); });
+    await tab(page, 'Places');
+    const card = page.locator('.card').first();
+    await card.waitFor();
+    assert.ok((await card.textContent()).includes(name));
+    assert.equal(await page.locator('#view img').count(), 0);
+    assert.equal(dialogs, 0);
+    await page.context().close();
+  });
+
+  test('undated place is still listed', async () => {
+    const page = await demoPage({ places: [{ name: 'Loose Castle', type: 'sight' }] });
+    await tab(page, 'Places');
+    await page.locator('.card', { hasText: 'Loose Castle' }).waitFor();
+    await page.getByText('Not scheduled yet').waitFor();
+    await page.context().close();
+  });
+});

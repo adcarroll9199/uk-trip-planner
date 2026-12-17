@@ -1,9 +1,10 @@
-const SHELL = 'trip-shell-v1';
+const SHELL = 'trip-shell-v2';
 const TILES = 'trip-tiles-v1';
 const MAX_TILES = 1500;
 const SHELL_FILES = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/ui.js', 'js/logic.js', 'js/store.js', 'js/config.js', 'js/views/settings.js',
+  'js/schema.js', 'js/ideas.js', 'js/views/bookings.js', 'js/views/todo.js', 'js/views/places.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',

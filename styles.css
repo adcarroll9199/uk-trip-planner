@@ -47,3 +47,23 @@ nav a.active { color: var(--accent); font-weight: 600; }
 @media (min-width: 800px) { #toasts { bottom: 16px; } }
 
 [hidden] { display: none !important; }
+
+.subtabs { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.subtabs button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin: 8px 0 16px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; }
+.card.idea { cursor: default; }
+.card h3 { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.card .line { font-size: .95rem; overflow-wrap: anywhere; }
+.card .edited { font-size: .8rem; margin-top: 6px; }
+.card .conf { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+button.small { min-height: 44px; padding: 4px 12px; font-size: .85rem; }
+.star { color: #d97706; }
+h2 { font-size: 1.1rem; margin: 16px 0 4px; }
+.quick input { width: 100%; }
+.todos { list-style: none; margin: 12px 0; padding: 0; }
+.todo { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.todo input[type=checkbox] { width: 44px; height: 44px; min-height: 44px; flex: none; }
+.todo .todo-text { flex: 1; text-align: left; background: none; border: 0; min-width: 120px; overflow-wrap: anywhere; }
+.todo.done .todo-text { text-decoration: line-through; color: var(--muted); }
+.todo .meta { font-size: .85rem; }

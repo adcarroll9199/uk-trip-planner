@@ -3,6 +3,9 @@ import { createStore, createMemoryBackend } from './store.js';
 import { firebaseConfig } from './config.js';
 import { el } from './ui.js';
 import { render as renderSettings } from './views/settings.js';
+import { render as renderBookings } from './views/bookings.js';
+import { render as renderTodo } from './views/todo.js';
+import { render as renderPlaces } from './views/places.js';
 
 export const TABS = [
   ['today', 'Today', '☀'], ['itinerary', 'Itinerary', '☰'], ['map', 'Map', '⌖'],
@@ -13,7 +16,7 @@ const EMPTY = {
   bookings: 'No bookings yet.', places: 'No places yet.', todo: 'No to-dos yet.',
 };
 // Later tasks add: import { render as renderToday } from './views/today.js'; and list it here.
-const VIEWS = { settings: renderSettings };
+const VIEWS = { settings: renderSettings, bookings: renderBookings, todo: renderTodo, places: renderPlaces };
 
 const DEFAULT_TRAVELERS = ['Traveler 1', 'Traveler 2', 'Traveler 3', 'Traveler 4', 'Traveler 5'];
 const defaultDemoSeed = { settings: { name: 'UK Trip (demo)', travelers: DEFAULT_TRAVELERS } };
