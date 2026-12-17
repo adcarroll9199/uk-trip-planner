@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Access is by knowing the unguessable trip code (20+ chars). No listing of trips.
+    match /trips/{trip} {
+      allow get, create, update: if trip.size() >= 20;
+
+      match /{coll}/{id} {
+        allow read, write: if trip.size() >= 20;
+      }
+    }
+  }
+}
