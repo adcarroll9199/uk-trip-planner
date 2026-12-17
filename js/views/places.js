@@ -33,6 +33,17 @@ function mine(root, store) {
   if (undated.length) root.append(el('h2', { text: 'Not scheduled yet' }), el('div', { class: 'cards' }, undated.map((p) => placeCard(store, p))));
 }
 
+// "More info · hrp.org.uk ↗": opens the official page in a new tab.
+function moreInfo(i) {
+  if (!/^https:\/\//.test(i.link || '')) return null;
+  const site = new URL(i.link).hostname.replace(/^www\./, '');
+  return el('a', {
+    class: 'line more-info', href: i.link, target: '_blank', rel: 'noopener',
+    'aria-label': 'More info about ' + i.name + ' (opens ' + site + ')',
+    text: 'More info · ' + site + '\u00a0↗',
+  });
+}
+
 function ideas(root, store) {
   const have = new Set((store.data.places || []).map((p) => String(p.name || '').toLowerCase()));
   const regions = [...new Set(IDEAS.map((i) => i.region))];
@@ -42,10 +53,11 @@ function ideas(root, store) {
       return el('article', { class: 'card idea' },
         el('h3', { text: i.name }),
         el('div', { class: 'line', text: i.note }),
+        moreInfo(i),
         el('div', { class: 'actions' }, el('button', {
           type: 'button', class: added ? '' : 'primary', disabled: added, text: added ? 'Added' : 'Add',
           'aria-label': (added ? 'Added ' : 'Add ') + i.name,
-          onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: i.note, mustSee: true }); },
+          onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: i.note, link: i.link, mustSee: true }); },
         })));
     })));
   }

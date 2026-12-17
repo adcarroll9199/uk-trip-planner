@@ -218,10 +218,16 @@ describe('bookings, todo, places', () => {
     const page = await demoPage();
     await tab(page, 'Places');
     await page.getByRole('button', { name: 'Ideas' }).click();
-    await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('button', { name: 'Add' }).click();
+    const idea = page.locator('.card', { hasText: 'Stonehenge' });
+    const info = idea.getByRole('link', { name: /More info about Stonehenge/ });
+    assert.equal(await info.getAttribute('href'), 'https://www.english-heritage.org.uk/visit/places/stonehenge/');
+    assert.equal(await info.getAttribute('target'), '_blank');
+    assert.equal(await info.getAttribute('rel'), 'noopener');
+    assert.equal(await page.locator('.card.idea').count(), await page.locator('.card.idea a.more-info').count());
+    await idea.getByRole('button', { name: 'Add' }).click();
     await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('button', { name: 'Added' }).waitFor();
     await page.getByRole('button', { name: 'My Places' }).click();
-    await page.locator('.card', { hasText: 'Stonehenge' }).waitFor();
+    await page.locator('.card', { hasText: 'Stonehenge' }).getByRole('link', { name: 'https://www.english-heritage.org.uk/visit/places/stonehenge/' }).waitFor();
     await page.context().close();
   });
 
