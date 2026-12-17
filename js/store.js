@@ -14,6 +14,7 @@ export function createMemoryBackend(seed = {}) {
     }
   }
   let settings = { ...(seed.settings || {}) };
+  const errorCbs = new Set();
   const watchers = { settings: new Set() };
   for (const c of COLLECTIONS) watchers[c] = new Set();
   const list = (c) => [...colls[c].values()].map((o) => ({ ...o }));
@@ -57,7 +58,15 @@ export function createMemoryBackend(seed = {}) {
       fireSettings();
     },
     onStatus(cb) { cb('online'); return () => {}; },
+    onError(cb) { errorCbs.add(cb); return () => errorCbs.delete(cb); },
+    _emitError(e) { for (const cb of [...errorCbs]) cb(e); }, // test hook (demo mode)
   };
+}
+
+// Short, human-readable reason for a database error.
+export function shortReason(err) {
+  const s = String((err && (err.code || err.message)) || err || 'unknown error').replace(/^firestore\//, '');
+  return s.length > 80 ? s.slice(0, 77) + '...' : s;
 }
 
 export function createStore(backend, getUserName) {
@@ -77,6 +86,8 @@ export function createStore(backend, getUserName) {
     watch: backend.watch.bind(backend),
     watchSettings: backend.watchSettings.bind(backend),
     onStatus: backend.onStatus.bind(backend),
+    // cb({ type: 'listen' | 'write', error }) for database errors.
+    onError: (cb) => (backend.onError ? backend.onError(cb) : () => {}),
     add: (c, obj) => backend.add(c, stamp(obj)),
     update: (c, id, patch) => backend.update(c, id, stamp(patch)),
     remove: (c, id) => backend.remove(c, id),

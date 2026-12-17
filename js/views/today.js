@@ -1,7 +1,7 @@
-import { el } from '../ui.js';
+import { el, copyText, linkOrText } from '../ui.js';
 import { todayMode, localISODate, itemsForDay, lodgingForNight, sortTodos } from '../logic.js';
 import { entryLabel, fmtDay } from '../entries.js';
-import { allPins } from '../pins.js';
+import { allPins, hasLoc, directionsUrl } from '../pins.js';
 import { mountMap } from './map.js';
 
 let mini = null;
@@ -38,7 +38,11 @@ export function render(root, store, ctx) {
         el('h3', { text: tonight.name || 'Lodging' }),
         tonight.address ? el('div', { class: 'line', text: tonight.address }) : null,
         tonight.checkInTime ? el('div', { class: 'line', text: 'Check-in ' + tonight.checkInTime }) : null,
-        tonight.confirmation ? el('div', { class: 'line', text: 'Confirmation: ' + tonight.confirmation }) : null,
+        tonight.confirmation ? el('div', { class: 'line conf' },
+          el('span', { text: 'Confirmation: ' }), el('strong', { text: tonight.confirmation }),
+          el('button', { type: 'button', class: 'small', text: 'Copy', 'aria-label': 'Copy confirmation', onclick: () => copyText(tonight.confirmation) })) : null,
+        tonight.link ? linkOrText(tonight.link, { class: 'line link' }) : null,
+        hasLoc(tonight.loc) ? el('div', { class: 'pop-actions' }, el('a', { class: 'button-link', href: directionsUrl(tonight.loc), target: '_blank', rel: 'noopener', text: 'Directions' })) : null,
       ));
     } else root.append(el('p', { class: 'muted', text: 'No lodging booked for tonight' }));
 

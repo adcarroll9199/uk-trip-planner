@@ -1,22 +1,22 @@
-import { el, toast } from '../ui.js';
+import { el, toast, linkOrText } from '../ui.js';
 import { PIN_TYPES } from '../schema.js';
-import { allPins } from '../pins.js';
+import { allPins, directionsUrl } from '../pins.js';
 import { tripDays } from '../logic.js';
 import { fmtDay } from '../entries.js';
 import { editItem } from '../edit.js';
 import '../geocode.js'; // registers the location field widget
 
 const UK_CENTER = [54.5, -3];
-const directions = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 
 function popupFor(pin, onEdit) {
   const kids = [
     el('strong', { class: 'pop-title', text: (pin.mustSee ? '★ ' : '') + pin.title }),
     el('div', { class: 'muted', text: [pin.type, pin.day].filter(Boolean).join(' · ') }),
   ];
+  if (pin.link) kids.push(linkOrText(pin.link, { class: 'pop-link' }));
   const row = el('div', { class: 'pop-actions' });
   if (onEdit) row.append(el('button', { type: 'button', class: 'small', text: 'Edit', onclick: () => onEdit(pin) }));
-  row.append(el('a', { class: 'button-link', href: directions(pin), target: '_blank', rel: 'noopener', text: 'Directions' }));
+  row.append(el('a', { class: 'button-link', href: directionsUrl(pin), target: '_blank', rel: 'noopener', text: 'Directions' }));
   kids.push(row);
   return el('div', { class: 'pop' }, ...kids);
 }

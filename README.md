@@ -94,8 +94,8 @@ What the rules do: they let anyone who knows a trip's long random code read and 
 ## Step 5. Start the trip and share the link
 
 1. Open your site's address. Tap **Start a new trip**.
-2. The app asks which traveler you are. Pick or type your name.
-3. Open **Settings** and fill in the trip name, the start and end dates, and the five travelers' names.
+2. Open **Settings** and fill in the trip name, the start and end dates, and the five travelers' names. Tap **Save**.
+3. The app then asks who you are. Pick your name from the list. (You can change this later in Settings with **Change who I am**.)
 4. Tap **Copy share link** and send it to the other four (text message, WhatsApp, email).
 5. Each person opens the link once. After that, the same phone remembers the trip.
 

@@ -2,6 +2,8 @@
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 export const hasLoc = (loc) => !!loc && typeof loc === 'object' && num(loc.lat) && num(loc.lng);
 
+export const directionsUrl = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+
 export function allPins(data) {
   const d = data || {};
   const out = [];
@@ -10,7 +12,7 @@ export function allPins(data) {
     if (!hasLoc(loc)) return;
     out.push({
       id: `${coll}:${item.id}:${field}`, coll, itemId: item.id, type, mustSee: !!mustSee,
-      lat: loc.lat, lng: loc.lng, title: title || '(unnamed)', day: day || null,
+      lat: loc.lat, lng: loc.lng, title: title || '(unnamed)', day: day || null, link: item.link || '',
     });
   };
   for (const p of d.places || []) add('places', p, 'loc', p.type || 'other', p.name, p.day, p.mustSee);

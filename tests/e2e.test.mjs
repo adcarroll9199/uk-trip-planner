@@ -379,3 +379,124 @@ describe('map, today, itinerary', () => {
     await page.context().close();
   });
 });
+
+describe('review fixes', () => {
+  test('concurrent edit: untouched fields from another editor survive (bookings)', async () => {
+    const page = await demoPage({ lodging: [{ id: 'l1', name: 'Test Inn', address: '1 High St', confirmation: 'OLD' }] });
+    await tab(page, 'Bookings');
+    await page.getByRole('button', { name: 'Lodging' }).click();
+    await page.locator('.card', { hasText: 'Test Inn' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Name', { exact: true }).waitFor();
+    // another editor changes the confirmation while the form is open
+    await page.evaluate(() => window.__store.update('lodging', 'l1', { confirmation: 'THEIRS' }));
+    await dlg.getByLabel('Address').fill('2 Low St');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    const card = page.locator('.card', { hasText: 'Test Inn' });
+    await card.getByText('THEIRS').waitFor();
+    await card.getByText('2 Low St').waitFor();
+    await page.context().close();
+  });
+
+  test('concurrent edit: places and todos', async () => {
+    const page = await demoPage({ places: [{ id: 'p1', name: 'Tower', type: 'sight', notes: 'old' }], todos: [{ id: 't1', text: 'Buy adapters' }] });
+    await tab(page, 'Places');
+    await page.locator('.card', { hasText: 'Tower' }).click();
+    let dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Name', { exact: true }).waitFor();
+    await page.evaluate(() => window.__store.update('places', 'p1', { notes: 'their note' }));
+    await dlg.getByLabel('Name', { exact: true }).fill('Tower of London');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    const card = page.locator('.card', { hasText: 'Tower of London' });
+    await card.getByText('their note').waitFor();
+    await tab(page, 'To-do');
+    await page.getByText('Buy adapters').click();
+    dlg = page.getByRole('dialog');
+    await dlg.getByLabel('Due date').waitFor();
+    await page.evaluate(() => window.__store.update('todos', 't1', { text: 'Buy UK adapters' }));
+    await dlg.getByLabel('Due date').fill('2027-05-01');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await page.locator('.todo', { hasText: 'Buy UK adapters' }).getByText('due 2027-05-01').waitFor();
+    await page.context().close();
+  });
+
+  test('concurrent edit: settings only saves changed fields', async () => {
+    const page = await demoPage();
+    await tab(page, 'Settings');
+    await page.getByLabel('Trip name').waitFor();
+    await page.evaluate(() => window.__store.saveSettings({ start: '2027-06-01' }));
+    await page.getByLabel('Trip name').fill('Britain 2027');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('Saved').waitFor();
+    const s = await page.evaluate(() => window.__store.data.settings);
+    assert.equal(s.name, 'Britain 2027');
+    assert.equal(s.start, '2027-06-01');
+    assert.equal(s.travelers.length, 5);
+    await page.context().close();
+  });
+
+  test('identity: no travelers does not trap', async () => {
+    const page = await newPage();
+    await page.addInitScript(() => { window.__seed = { settings: { name: 'Empty', travelers: [] } }; });
+    await page.goto(base + '#demo');
+    await page.getByRole('heading', { level: 1, name: 'Today' }).waitFor();
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Change who I am' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Who are you?' });
+    await dlg.getByText("Add your group's names in Settings first").waitFor();
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Change who I am' }).click();
+    await dlg.getByRole('button', { name: 'Go to Settings' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+    // after names are saved, the app prompts for identity
+    await page.getByLabel('Traveler 1 name').fill('Sam');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('dialog', { name: 'Who are you?' }).getByRole('button', { name: 'Sam' }).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('tripName:demo')), 'Sam');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('links: http(s) is a tappable link, other text is plain', async () => {
+    const page = await demoPage({ places: [{ id: 'p1', name: 'A', link: 'https://example.com/a' }, { id: 'p2', name: 'B', link: 'javascript:alert(1)' }] });
+    await tab(page, 'Places');
+    const a = page.locator('.card', { hasText: 'A' }).locator('a');
+    assert.equal(await a.getAttribute('href'), 'https://example.com/a');
+    assert.equal(await a.getAttribute('target'), '_blank');
+    assert.equal(await a.getAttribute('rel'), 'noopener');
+    assert.equal(await page.locator('.card', { hasText: 'javascript:alert(1)' }).locator('a').count(), 0);
+    await page.context().close();
+  });
+
+  test('today: tonight card has Directions and Copy; arrival entry shows next day', async () => {
+    const seed = { ...TRIP, flights: [{ id: 'f9', number: 'BA286', fromName: 'SFO', toName: 'LHR', departDate: '2027-06-01', arriveDate: '2027-06-02', arriveTime: '11:05' }] };
+    const page = await tripPage(seed, '2027-06-02T10:00:00');
+    const card = page.locator('.tonight');
+    const href = await card.getByRole('link', { name: 'Directions' }).getAttribute('href');
+    assert.ok(href.startsWith('https://www.google.com/maps/dir/?api=1&destination=51.5,'));
+    await card.getByRole('button', { name: 'Copy confirmation' }).waitFor();
+    await page.getByText('Arrive: BA286 SFO→LHR 11:05').waitFor();
+    await page.context().close();
+  });
+
+  test('database errors: banner for listener errors, toast for failed writes', async () => {
+    const page = await demoPage();
+    await tab(page, 'Settings');
+    await page.evaluate(() => window.__backend._emitError({ type: 'write', error: { code: 'permission-denied' } }));
+    await page.getByText("Couldn't save that change: permission-denied").waitFor();
+    assert.equal(await page.locator('#banner').isVisible(), false);
+    await page.evaluate(() => window.__backend._emitError({ type: 'listen', error: { code: 'permission-denied' } }));
+    await page.getByText("Can't reach the trip database. Check the database rules step in the README.").waitFor();
+    await page.context().close();
+  });
+
+  test('visibilitychange re-renders the current view', async () => {
+    const page = await tripPage(TRIP, '2027-06-02T10:00:00');
+    await page.getByText('Tonight').waitFor();
+    await page.evaluate(() => { document.querySelector('#view h1').dataset.old = '1'; });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => !document.querySelector('#view h1').dataset.old);
+    await page.context().close();
+  });
+});

@@ -18,34 +18,40 @@ export async function createFirestoreBackend(firebaseConfig, tripCode) {
   });
   const tripRef = doc(db, 'trips', tripCode);
   const collRef = (c) => collection(db, 'trips', tripCode, c);
+  const errorCbs = new Set();
+  const report = (type, label, error) => {
+    console.error(label, error);
+    for (const cb of [...errorCbs]) { try { cb({ type, error }); } catch { /* ignore */ } }
+  };
 
   return {
     watch(c, cb) {
       return onSnapshot(collRef(c), { includeMetadataChanges: true },
         (snap) => cb(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
-        (err) => console.error('watch ' + c, err));
+        (err) => report('listen', 'watch ' + c, err));
     },
     watchSettings(cb) {
       return onSnapshot(tripRef, { includeMetadataChanges: true },
         (snap) => cb(snap.exists() ? snap.data() : {}),
-        (err) => console.error('watch settings', err));
+        (err) => report('listen', 'watch settings', err));
     },
     // Writes must not await the server ack (it never arrives offline); the local
     // cache updates immediately and snapshots reflect it.
     async add(c, obj) {
       const ref = doc(collRef(c));
-      setDoc(ref, clean(obj)).catch((e) => console.error('add ' + c, e));
+      setDoc(ref, clean(obj)).catch((e) => report('write', 'add ' + c, e));
       return ref.id;
     },
     async update(c, id, patch) {
-      updateDoc(doc(db, 'trips', tripCode, c, id), clean(patch)).catch((e) => console.error('update ' + c, e));
+      updateDoc(doc(db, 'trips', tripCode, c, id), clean(patch)).catch((e) => report('write', 'update ' + c, e));
     },
     async remove(c, id) {
-      deleteDoc(doc(db, 'trips', tripCode, c, id)).catch((e) => console.error('remove ' + c, e));
+      deleteDoc(doc(db, 'trips', tripCode, c, id)).catch((e) => report('write', 'remove ' + c, e));
     },
     async saveSettings(patch) {
-      setDoc(tripRef, clean(patch), { merge: true }).catch((e) => console.error('saveSettings', e));
+      setDoc(tripRef, clean(patch), { merge: true }).catch((e) => report('write', 'saveSettings', e));
     },
+    onError(cb) { errorCbs.add(cb); return () => errorCbs.delete(cb); },
     onStatus(cb) {
       const report = () => cb(navigator.onLine ? 'online' : 'offline');
       window.addEventListener('online', report);

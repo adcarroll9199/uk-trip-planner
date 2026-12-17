@@ -83,3 +83,31 @@ test('unsubscribe stops watch', async () => {
   await b.add('todos', { t: 1 });
   assert.equal(n, c);
 });
+
+test('store.onError passes through to the backend', () => {
+  let registered = null;
+  const backend = {
+    ...createMemoryBackend(),
+    onError(cb) { registered = cb; return () => { registered = null; }; },
+  };
+  const s = createStore(backend, () => 'Alex');
+  const got = [];
+  const off = s.onError((e) => got.push(e));
+  registered({ type: 'write', error: new Error('boom') });
+  assert.equal(got[0].type, 'write');
+  off();
+  assert.equal(registered, null);
+});
+
+test('store.onError works with a backend lacking onError', () => {
+  const b = createMemoryBackend();
+  delete b.onError;
+  const s = createStore(b, () => 'Alex');
+  assert.equal(typeof s.onError(() => {}), 'function');
+});
+
+test('shortReason', async () => {
+  const { shortReason } = await import('../js/store.js');
+  assert.equal(shortReason({ code: 'firestore/permission-denied' }), 'permission-denied');
+  assert.equal(shortReason(new Error('x'.repeat(200))).length, 80);
+});

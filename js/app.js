@@ -1,7 +1,7 @@
 import { newTripCode, parseTripCode } from './logic.js';
-import { createStore, createMemoryBackend } from './store.js';
+import { createStore, createMemoryBackend, shortReason } from './store.js';
 import { firebaseConfig } from './config.js';
-import { el } from './ui.js';
+import { el, toast } from './ui.js';
 import { render as renderSettings } from './views/settings.js';
 import { render as renderBookings } from './views/bookings.js';
 import { render as renderTodo } from './views/todo.js';
@@ -41,8 +41,10 @@ async function makeBackend(code) {
   if (code === 'demo') {
     const seed = window.__seed || defaultDemoSeed;
     seed.settings = { ...(seed.settings || {}) };
-    if (!seed.settings.travelers) seed.settings.travelers = DEFAULT_TRAVELERS;
-    return createMemoryBackend(seed);
+    if (seed.settings.travelers === undefined) seed.settings.travelers = DEFAULT_TRAVELERS;
+    const b = createMemoryBackend(seed);
+    window.__backend = b; // test hook, demo mode only
+    return b;
   }
   if (!firebaseConfig) {
     const b = $('banner');
@@ -58,6 +60,14 @@ async function boot(code) {
   const nameKey = 'tripName:' + code;
   let userName = localStorage.getItem(nameKey) || '';
   const store = createStore(await makeBackend(code), () => userName);
+  if (code === 'demo') window.__store = store; // test hook, demo mode only
+  store.onError(({ type, error }) => {
+    if (type === 'listen') {
+      const b = $('banner');
+      b.textContent = "Can't reach the trip database. Check the database rules step in the README.";
+      b.hidden = false;
+    } else toast("Couldn't save that change: " + shortReason(error));
+  });
   const view = $('view');
   const nav = $('nav');
   const ctx = {
@@ -94,21 +104,28 @@ async function boot(code) {
 
   // Identity dialog lives on body so view re-renders never touch it.
   let identityDlg = null;
+  const travelerNames = () => (store.data.settings.travelers || []).filter(Boolean);
   function askIdentity() {
     if (identityDlg) return;
-    const names = (store.data.settings.travelers || []).filter(Boolean);
+    const names = travelerNames();
+    const closeDlg = () => { dlg.close(); dlg.remove(); identityDlg = null; };
     const dlg = el('dialog', { class: 'form-dialog', 'aria-label': 'Who are you?' },
       el('h2', { text: 'Who are you?' }),
-      el('p', { class: 'muted', text: 'Edits you make will be labelled with this name on this device.' }),
-      el('div', { class: 'actions stack' }, names.map((n) => el('button', { type: 'button', text: n, onclick: () => {
-        userName = n;
-        localStorage.setItem(nameKey, n);
-        dlg.close(); dlg.remove(); identityDlg = null;
-        render();
-      } }))),
+      names.length
+        ? el('p', { class: 'muted', text: 'Edits you make will be labelled with this name on this device.' })
+        : el('p', { text: "Add your group's names in Settings first" }),
+      el('div', { class: 'actions stack' }, names.length
+        ? names.map((n) => el('button', { type: 'button', text: n, onclick: () => {
+          userName = n;
+          localStorage.setItem(nameKey, n);
+          closeDlg();
+          render();
+        } }))
+        : [el('button', { type: 'button', class: 'primary', text: 'Go to Settings', onclick: () => { closeDlg(); ctx.go('settings'); } }),
+          el('button', { type: 'button', text: 'Close', onclick: closeDlg })]),
     );
     document.body.append(dlg);
-    dlg.addEventListener('cancel', (e) => { if (!userName) e.preventDefault(); else { dlg.remove(); identityDlg = null; } });
+    dlg.addEventListener('cancel', (e) => { if (!userName && names.length) e.preventDefault(); else { dlg.remove(); identityDlg = null; } });
     identityDlg = dlg;
     dlg.showModal();
   }
@@ -124,10 +141,18 @@ async function boot(code) {
     const a = document.activeElement;
     if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) renderPending = true;
     else refresh();
-    if (!userName && !askedOnce && (store.data.settings.travelers || []).length) { askedOnce = true; askIdentity(); }
+    if (!userName && !askedOnce && travelerNames().length) { askedOnce = true; askIdentity(); }
   });
   render();
-  if (!userName && (store.data.settings.travelers || []).length) { askedOnce = true; askIdentity(); }
+  if (!userName && travelerNames().length) { askedOnce = true; askIdentity(); }
+
+  // A home-screen app resumed the next morning should show the right day.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const a = document.activeElement;
+    if (a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) renderPending = true;
+    else refresh();
+  });
 
   const badge = $('offline');
   store.onStatus((s) => { badge.hidden = s !== 'offline'; });

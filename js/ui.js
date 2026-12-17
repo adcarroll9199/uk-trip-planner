@@ -23,6 +23,17 @@ export function toast(msg) {
   setTimeout(() => t.remove(), 2500);
 }
 
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Could not copy'); }
+}
+
+// A tappable link for http(s) URLs (new tab, noopener); anything else is shown as plain text.
+export function linkOrText(url, props = {}) {
+  const u = String(url || '').trim();
+  if (/^https?:\/\//i.test(u)) return el('a', { ...props, href: u, target: '_blank', rel: 'noopener', text: u, onclick: (e) => e.stopPropagation() });
+  return el('span', { ...props, text: u });
+}
+
 // Field types a later task can extend (e.g. 'location' from geocode.js).
 export const fieldRenderers = {};
 
