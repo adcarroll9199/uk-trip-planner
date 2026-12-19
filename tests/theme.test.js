@@ -78,3 +78,11 @@ test('--serif and --sans stacks end in generic families', () => {
 test('OFL licence text ships with the fonts', () => {
   assert.match(fs.readFileSync(path.join(root, 'vendor/fonts/OFL.txt'), 'utf8'), /SIL OPEN FONT LICENSE/i);
 });
+
+test('timeline dots: sights use accent, food uses label, star uses label', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cat-sight \.tl-dot \{[^}]*background: var\(--accent\)/);
+  assert.match(css, /\.cat-food \.tl-dot \{[^}]*background: var\(--label\)/);
+  assert.match(css, /\.tl-title \.star \{ color: var\(--label\)/);
+});
