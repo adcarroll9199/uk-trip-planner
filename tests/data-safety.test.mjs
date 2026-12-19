@@ -173,7 +173,7 @@ describe('data safety baseline', () => {
           const v = item[f.key];
           if (v === undefined || v === '' || v === null) continue;
           const where = `${coll}.${f.key}`;
-          const field = dlg.locator('label.field', { has: page.locator('span', { hasText: new RegExp('^' + f.label + '$') }) });
+          const field = dlg.locator('label.field', { has: page.locator('span', { hasText: new RegExp('^' + f.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) });
           if (f.type === 'location') {
             const summary = (await field.locator('.loc-summary').textContent()).trim();
             assert.ok(summary && !/^No location set$/.test(summary), `${where}: location widget should show something, got "${summary}"`);
