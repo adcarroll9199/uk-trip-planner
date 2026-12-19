@@ -151,3 +151,20 @@ h2 { margin: 16px 0 4px; }
 .wx-h-rain { color: var(--link); font-size: .75rem; min-height: 1em; }
 .wx-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: .85rem; margin-top: 6px; }
 .wx-hint { font-size: .85rem; margin: 8px 0 0; }
+
+/* Guidebook timeline (Today + Itinerary) */
+.timeline { list-style: none; margin: 8px 0; padding: 0; }
+.tl { position: relative; display: grid; grid-template-columns: 3.4rem 36px minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 0 0 14px; }
+.tl:last-child { padding-bottom: 4px; }
+.tl::before { content: ''; position: absolute; left: calc(3.4rem + 12px + 17px); top: 36px; bottom: 0; width: 1px; background: var(--border); }
+.tl:last-child::before { content: none; }
+.tl-time { font-family: var(--serif); font-size: .95rem; line-height: 36px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tl-dot { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: #6b7280; }
+.tl-dot svg { display: block; }
+.cat-sight .tl-dot { background: #1f5f99; } .cat-food .tl-dot { background: #a8470f; } .cat-lodging .tl-dot { background: #6d3fb5; }
+.cat-flight .tl-dot { background: #0b6f85; } .cat-car .tl-dot { background: #2f7a3a; } .cat-other .tl-dot { background: #5f6671; }
+.tl-body { display: flex; flex-direction: column; min-width: 0; padding-top: 2px; overflow-wrap: anywhere; }
+.tl-title { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; line-height: 1.25; }
+.tl-sub { color: var(--muted); font-size: .9rem; }
+.card.tonight { cursor: default; }
+.tonight-icon { display: inline-flex; vertical-align: -3px; margin-right: 8px; color: var(--label); }

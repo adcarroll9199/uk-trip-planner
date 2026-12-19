@@ -1,6 +1,8 @@
 import { el, copyText, linkOrText } from '../ui.js';
-import { todayMode, localISODate, itemsForDay, lodgingForNight, sortTodos } from '../logic.js';
-import { entryLabel, fmtDay } from '../entries.js';
+import { todayMode, localISODate, tripDays, itemsForDay, lodgingForNight, sortTodos } from '../logic.js';
+import { fmtLongDay } from '../entries.js';
+import { icon } from '../icons.js';
+import { timeline } from './timeline.js';
 import { allPins, hasLoc, directionsUrl } from '../pins.js';
 import { mountMap } from './map.js';
 import { weatherCard } from './weather-card.js';
@@ -19,26 +21,35 @@ export function render(root, store, ctx) {
   if (mini) { mini.destroy(); mini = null; }
   const data = store.data;
   const m = todayMode(data.settings, localISODate(new Date()));
-  root.append(el('h1', { text: 'Today' }));
-  // Forecast for where you are; falls back to tonight's hotel when location is off
-  root.append(weatherCard(() => lodgingForNight(data.lodging, localISODate(new Date()))));
+  const weather = () => weatherCard(() => lodgingForNight(data.lodging, localISODate(new Date())));
 
   if (m.mode === 'unset') {
-    root.append(el('p', { text: 'Set your trip dates to unlock the countdown and daily view.' }),
+    root.append(el('h1', { text: 'Today' }), weather(),
+      el('p', { text: 'Set your trip dates to unlock the countdown and daily view.' }),
       el('button', { type: 'button', class: 'primary', text: 'Set trip dates', onclick: () => ctx.go('settings') }));
   } else if (m.mode === 'before') {
-    root.append(el('p', { class: 'countdown', text: `${m.daysUntil} ${m.daysUntil === 1 ? 'day' : 'days'} to go` }));
+    root.append(el('h1', { text: `${m.daysUntil} ${m.daysUntil === 1 ? 'day' : 'days'} to go` }), weather());
     openTodos(root, store, ctx);
   } else if (m.mode === 'after') {
-    root.append(el('p', { class: 'countdown', text: 'Trip complete' }), el('p', { class: 'muted', text: 'Hope it was a great one.' }));
+    root.append(el('h1', { text: 'Trip complete' }), weather(), el('p', { class: 'muted', text: 'Hope it was a great one.' }));
   } else {
     const date = m.date;
+    const days = tripDays(data.settings.start, data.settings.end || data.settings.start);
     const tonight = lodgingForNight(data.lodging, date);
-    root.append(el('h2', { text: fmtDay(date) }));
+    const long = fmtLongDay(date);
+    root.append(el('p', { class: 'eyebrow', text: `Day ${days.indexOf(date) + 1} of ${days.length}` }),
+      // aria-label keeps "Today" in the heading's accessible name; the visible text is the date
+      el('h1', { text: long, 'aria-label': 'Today: ' + long }), weather());
+
+    const entries = itemsForDay(data, date);
+    root.append(el('h2', { text: 'Today\u2019s plan' }));
+    if (entries.length) root.append(timeline(entries));
+    else root.append(el('p', { class: 'muted', text: 'Nothing planned for today.' }));
+
     root.append(el('h2', { text: 'Tonight' }));
     if (tonight) {
       root.append(el('article', { class: 'card tonight' },
-        el('h3', { text: tonight.name || 'Lodging' }),
+        el('h3', {}, el('span', { class: 'tonight-icon' }, icon('bed', 20)), tonight.name || 'Lodging'),
         tonight.address ? el('div', { class: 'line', text: tonight.address }) : null,
         tonight.checkInTime ? el('div', { class: 'line', text: 'Check-in ' + tonight.checkInTime }) : null,
         tonight.confirmation ? el('div', { class: 'line conf' },
@@ -48,11 +59,6 @@ export function render(root, store, ctx) {
         hasLoc(tonight.loc) ? el('div', { class: 'pop-actions' }, el('a', { class: 'button-link', href: directionsUrl(tonight.loc), target: '_blank', rel: 'noopener', text: 'Directions' })) : null,
       ));
     } else root.append(el('p', { class: 'muted', text: 'No lodging booked for tonight' }));
-
-    const entries = itemsForDay(data, date);
-    root.append(el('h2', { text: 'Today\u2019s plan' }));
-    if (entries.length) root.append(el('ul', { class: 'entries' }, entries.map((e) => el('li', { class: 'entry ' + e.kind, text: entryLabel(e) }))));
-    else root.append(el('p', { class: 'muted', text: 'Nothing planned for today.' }));
 
     const pins = allPins(data).filter((p) => p.day === date || (tonight && p.coll === 'lodging' && p.itemId === tonight.id));
     if (pins.length && window.L) {

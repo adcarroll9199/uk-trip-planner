@@ -1,6 +1,7 @@
 import { el } from '../ui.js';
 import { tripDays, itemsForDay, lodgingForNight } from '../logic.js';
-import { entryLabel, fmtDay } from '../entries.js';
+import { fmtLongDay } from '../entries.js';
+import { timeline } from './timeline.js';
 
 export function render(root, store, ctx) {
   const data = store.data;
@@ -10,19 +11,18 @@ export function render(root, store, ctx) {
     root.append(el('p', { class: 'muted', text: 'Set your trip dates to see a day-by-day plan.' }),
       el('button', { type: 'button', class: 'primary', text: 'Set trip dates', onclick: () => ctx.go('settings') }));
   }
-  for (const date of days) {
+  for (const [i, date] of days.entries()) {
     const entries = itemsForDay(data, date);
     const stay = lodgingForNight(data.lodging, date);
-    const sec = el('section', { class: 'day' }, el('h2', { text: fmtDay(date) }));
-    const list = el('ul', { class: 'entries' }, entries.map((e) => el('li', { class: 'entry ' + e.kind, text: entryLabel(e) })));
-    if (entries.length) sec.append(list);
+    const sec = el('section', { class: 'day' }, el('h2', { text: `Day ${i + 1} \u00b7 ${fmtLongDay(date)}` }));
+    if (entries.length) sec.append(timeline(entries));
     else if (!stay) sec.append(el('p', { class: 'muted', text: 'Nothing planned.' }));
     if (stay) sec.append(el('p', { class: 'stay muted', text: 'Staying at ' + (stay.name || 'lodging') }));
     root.append(sec);
   }
   const loose = (data.places || []).filter((p) => !p.day);
   const un = el('section', { class: 'unscheduled' }, el('h2', { text: 'Unscheduled' }));
-  if (loose.length) un.append(el('ul', { class: 'entries' }, loose.map((p) => el('li', { class: 'entry place', text: entryLabel({ kind: 'place', time: p.time, item: p }) }))));
+  if (loose.length) un.append(timeline(loose.map((p) => ({ kind: 'place', time: p.time || null, item: p }))));
   else un.append(el('p', { class: 'muted', text: 'No unscheduled places.' }));
   root.append(un);
 }

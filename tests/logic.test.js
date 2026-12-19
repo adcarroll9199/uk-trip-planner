@@ -142,3 +142,19 @@ test('entryLabel: arrival', async () => {
   const item = { number: 'BA286', fromName: 'SFO', toName: 'LHR' };
   assert.equal(entryLabel({ kind: 'flight-arrive', time: '11:05', item }), 'Arrive: BA286 SFO→LHR 11:05');
 });
+
+test('fmtLongDay and entryParts', async () => {
+  const { fmtLongDay, entryParts } = await import('../js/entries.js');
+  assert.equal(fmtLongDay('2027-06-03'), 'Thursday 3 June');
+  const f = { number: 'BA286', fromName: 'SFO', toName: 'LHR' };
+  assert.deepEqual(entryParts({ kind: 'flight', time: '16:45', item: f }), { time: '16:45', title: 'Flight BA286', sub: 'SFO \u2192 LHR', cat: 'flight', mustSee: false });
+  assert.deepEqual(entryParts({ kind: 'flight-arrive', time: null, item: f }), { time: '', title: 'Arrive BA286', sub: 'SFO \u2192 LHR', cat: 'flight', mustSee: false });
+  const l = { name: 'Inn' };
+  assert.deepEqual(entryParts({ kind: 'lodging-in', time: '15:00', item: l }), { time: '15:00', title: 'Inn', sub: 'Check in', cat: 'lodging', mustSee: false });
+  assert.equal(entryParts({ kind: 'lodging-out', time: null, item: l }).sub, 'Check out');
+  const c = { company: 'Hertz' };
+  assert.deepEqual(entryParts({ kind: 'car-pickup', time: null, item: c }), { time: '', title: 'Hertz', sub: 'Pick up car', cat: 'car', mustSee: false });
+  assert.equal(entryParts({ kind: 'car-return', time: null, item: c }).sub, 'Return car');
+  assert.deepEqual(entryParts({ kind: 'place', time: null, item: { name: 'Baths', type: 'sight', mustSee: true } }), { time: '', title: 'Baths', sub: 'Sight', cat: 'sight', mustSee: true });
+  assert.equal(entryParts({ kind: 'place', time: null, item: { name: 'X' } }).cat, 'other');
+});

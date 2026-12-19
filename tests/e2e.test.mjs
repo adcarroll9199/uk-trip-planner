@@ -310,7 +310,9 @@ describe('map, today, itinerary', () => {
     await card.getByText('Test Inn').waitFor();
     await card.getByText('CONF99').waitFor();
     await card.getByText('1 High St').waitFor();
-    await page.getByText('Flight BA117 LHR→JFK 09:00').waitFor();
+    const row = page.locator('.timeline li', { hasText: 'Flight BA117' });
+    await row.getByText('LHR → JFK').waitFor();
+    assert.equal(await row.locator('.tl-time').textContent(), '09:00');
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
@@ -329,6 +331,36 @@ describe('map, today, itinerary', () => {
     page = await tripPage({ settings: {} }, '2027-06-20T10:00:00');
     await page.getByRole('button', { name: 'Set trip dates' }).click();
     await page.getByRole('heading', { level: 1, name: 'Settings' }).waitFor();
+    await page.context().close();
+  });
+
+  test('today: guidebook heading', async () => {
+    const trip = { ...TRIP, settings: { name: 'T', start: '2027-06-01', end: '2027-06-10' } };
+    let page = await tripPage(trip, '2027-06-03T10:00:00');
+    await page.locator('#view .eyebrow').getByText('Day 3 of 10', { exact: true }).waitFor();
+    assert.equal(await page.locator('#view h1').textContent(), 'Thursday 3 June');
+    await page.context().close();
+    page = await tripPage(trip, '2027-05-28T10:00:00');
+    assert.ok((await page.locator('#view h1').textContent()).includes('days to go'));
+    await page.context().close();
+    page = await tripPage({ settings: {} }, '2027-06-03T10:00:00');
+    await page.getByRole('button', { name: 'Set trip dates' }).waitFor();
+    await page.context().close();
+  });
+
+  test('timeline: long and untimed entries', async () => {
+    const long = 'L'.repeat(40) + ' ' + 'W'.repeat(39);
+    const seed = { ...TRIP, places: [{ id: 'p9', name: long, type: 'sight', mustSee: true, day: '2027-06-02' }] };
+    const page = await tripPage(seed, '2027-06-02T10:00:00');
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.locator('.timeline li', { hasText: long }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
+    for (const t of await page.locator('.timeline li').allTextContents()) assert.ok(!/undefined|null/.test(t), t);
+    const row = page.locator('.timeline li', { hasText: long });
+    assert.equal(await row.locator('.tl-time').textContent(), '');
+    await tab(page, 'Itinerary');
+    assert.ok((await page.locator('#view ol.timeline').count()) >= 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
     await page.context().close();
   });
 
@@ -409,8 +441,8 @@ describe('map, today, itinerary', () => {
     await tab(page, 'Itinerary');
     await page.getByRole('heading', { level: 2, name: 'Unscheduled' }).waitFor();
     assert.equal(await page.locator('#view section.day').count(), 5);
-    await page.getByRole('heading', { level: 2, name: 'Wed 2 Jun' }).waitFor();
-    await page.locator('section.day', { hasText: 'Wed 2 Jun' }).getByText('Staying at Test Inn').waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Day 2 · Wednesday 2 June' }).waitFor();
+    await page.locator('section.day', { hasText: 'Wednesday 2 June' }).getByText('Staying at Test Inn').waitFor();
     await page.locator('section.unscheduled', { hasText: 'Loose Castle' }).waitFor();
     await page.locator('section.unscheduled', { hasText: 'No Loc Place' }).waitFor();
     await page.context().close();
@@ -513,7 +545,9 @@ describe('review fixes', () => {
     const href = await card.getByRole('link', { name: 'Directions' }).getAttribute('href');
     assert.ok(href.startsWith('https://www.google.com/maps/dir/?api=1&destination=51.5,'));
     await card.getByRole('button', { name: 'Copy confirmation' }).waitFor();
-    await page.getByText('Arrive: BA286 SFO→LHR 11:05').waitFor();
+    const arrive = page.locator('.timeline li', { hasText: 'Arrive BA286' });
+    await arrive.getByText('SFO → LHR').waitFor();
+    assert.equal(await arrive.locator('.tl-time').textContent(), '11:05');
     await page.context().close();
   });
 
