@@ -348,6 +348,14 @@ describe('map, today, itinerary', () => {
     await page.context().close();
   });
 
+  test('today: start date with no end date shows Day 1 of 1, no stray null', async () => {
+    const page = await tripPage({ settings: { name: 'T', start: '2027-06-03' } }, '2027-06-03T10:00:00');
+    await page.locator('#view .eyebrow').getByText('Day 1 of 1', { exact: true }).waitFor();
+    const text = await page.locator('#view').textContent();
+    assert.ok(!text.includes('null') && !text.includes('Day 0'), text);
+    await page.context().close();
+  });
+
   test('timeline: long and untimed entries', async () => {
     const long = 'L'.repeat(40) + ' ' + 'W'.repeat(39);
     const seed = { ...TRIP, places: [{ id: 'p9', name: long, type: 'sight', mustSee: true, day: '2027-06-02' }] };

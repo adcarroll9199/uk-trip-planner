@@ -38,7 +38,7 @@ export function render(root, store, ctx) {
     const tonight = lodgingForNight(data.lodging, date);
     const long = fmtLongDay(date);
     const dayNo = days.indexOf(date) + 1;
-    root.append(dayNo ? el('p', { class: 'eyebrow', text: `Day ${dayNo} of ${days.length}` }) : null,
+    root.append(...(dayNo ? [el('p', { class: 'eyebrow', text: `Day ${dayNo} of ${days.length}` })] : []),
       // aria-label keeps "Today" in the heading's accessible name; the visible text is the date
       el('h1', { text: long, 'aria-label': 'Today: ' + long }), weather());
 
