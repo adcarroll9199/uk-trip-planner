@@ -1,4 +1,4 @@
-const SHELL = 'trip-shell-v12';
+const SHELL = 'trip-shell-v13';
 const TILES = 'trip-tiles-v1';
 const MAX_TILES = 1500;
 const SHELL_FILES = [
@@ -8,6 +8,11 @@ const SHELL_FILES = [
   'js/firestore-backend.js', 'js/pins.js', 'js/entries.js', 'js/edit.js', 'js/geocode.js', 'js/views/map.js', 'js/views/today.js', 'js/views/itinerary.js', 'js/weather.js', 'js/views/weather-card.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
+  'vendor/fonts/fraunces-latin-400-normal.woff2',
+  'vendor/fonts/fraunces-latin-600-normal.woff2',
+  'vendor/fonts/fraunces-latin-400-italic.woff2',
+  'vendor/fonts/source-sans-3-latin-400-normal.woff2',
+  'vendor/fonts/source-sans-3-latin-600-normal.woff2',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js',
 ];

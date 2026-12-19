@@ -21,3 +21,9 @@ test('every js/**/*.js file is precached in SHELL_FILES', () => {
 test('shell cache version is v4 or later', () => {
   assert.match(sw, /const SHELL = 'trip-shell-v([4-9]|\d\d+)'/);
 });
+
+test('every vendor/fonts/*.woff2 is precached in SHELL_FILES', () => {
+  const fonts = fs.readdirSync(path.join(root, 'vendor/fonts')).filter((f) => f.endsWith('.woff2'));
+  assert.ok(fonts.length >= 5);
+  for (const f of fonts) assert.ok(shellFiles.includes(`'vendor/fonts/${f}'`), `${f} missing from SHELL_FILES`);
+});
