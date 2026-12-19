@@ -67,8 +67,10 @@ nav a.active { color: var(--accent); font-weight: 600; }
 
 [hidden] { display: none !important; }
 
-.subtabs { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
-.subtabs button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.subtabs { display: flex; gap: 20px; margin: 8px 0 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 2px 5px; margin-bottom: -1px; color: var(--muted); font-weight: 600; }
+.subtabs button.active { color: var(--accent); border-bottom-color: var(--accent); background: none; }
+.subtabs button:not(.active):hover { color: var(--fg); border-bottom-color: var(--border); }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin: 8px 0 16px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; }
 .card.idea { cursor: default; }
@@ -76,13 +78,18 @@ nav a.active { color: var(--accent); font-weight: 600; }
 .card .highlights { margin: 8px 0 2px; padding-left: 1.2em; font-size: .9rem; }
 .card .highlights li { margin: 3px 0; overflow-wrap: anywhere; }
 .card .highlights li::marker { color: var(--muted); }
-.card .more-info { display: inline-block; margin-top: 6px; padding: 4px 0; }
+.card .more-info { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 4px 0; }
+.card .tag { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--label); margin-bottom: 4px; }
+.card .note { margin: 4px 0 0; font-family: var(--serif); font-style: italic; color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+.card .idea-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.card .idea-row > button { margin-left: auto; }
+.card h3 .kind { display: inline-flex; vertical-align: -3px; margin-right: 8px; color: var(--label); }
 .card h3 { margin: 0 0 4px; font-size: 1.2rem; line-height: 1.2; overflow-wrap: anywhere; }
 .card .line { font-size: .95rem; overflow-wrap: anywhere; }
 .card .edited { font-size: .8rem; margin-top: 6px; }
 .card .conf { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 button.small { min-height: 44px; padding: 4px 12px; font-size: .85rem; }
-.star { color: #d97706; }
+.star { color: var(--label); }
 h2 { margin: 16px 0 4px; }
 .quick input { width: 100%; }
 .todos { list-style: none; margin: 12px 0; padding: 0; }

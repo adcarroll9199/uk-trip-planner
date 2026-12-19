@@ -1,5 +1,6 @@
 import { el, linkOrText } from '../ui.js';
 import { editItem } from '../edit.js';
+import { icon } from '../icons.js';
 import { IDEAS } from '../ideas.js';
 
 let current = 'mine';
@@ -35,6 +36,9 @@ function mine(root, store) {
 
 // "More info · hrp.org.uk ↗": opens the official page in a new tab.
 // Notes saved when an idea is added: the summary, then each highlight as a "• " line.
+const TAG_LABEL = { sight: 'History', food: 'Food' };
+const tagLabel = (t) => TAG_LABEL[t] || (t ? t[0].toUpperCase() + t.slice(1) : 'Other');
+
 const ideaNotes = (i) => [i.note, ...(i.facts || []).map((f) => '• ' + f)].join('\n');
 
 function moreInfo(i) {
@@ -43,8 +47,7 @@ function moreInfo(i) {
   return el('a', {
     class: 'line more-info', href: i.link, target: '_blank', rel: 'noopener',
     'aria-label': 'More info about ' + i.name + ' (opens ' + site + ')',
-    text: 'More info · ' + site + '\u00a0↗',
-  });
+  }, 'More info · ' + site + '\u00a0', icon('ext', 14));
 }
 
 function ideas(root, store) {
@@ -54,12 +57,12 @@ function ideas(root, store) {
     root.append(el('h2', { text: r }), el('div', { class: 'cards' }, IDEAS.filter((i) => i.region === r).map((i) => {
       const added = have.has(i.name.toLowerCase());
       return el('article', { class: 'card idea' },
+        el('div', { class: 'tag cat-' + i.type }, icon(i.type, 16), el('span', { text: tagLabel(i.type) })),
         el('h3', { text: i.name }),
-        el('div', { class: 'line', text: i.note }),
+        el('p', { class: 'note', text: i.note }),
         // History & culture highlights as a bulleted list
         i.facts?.length ? el('ul', { class: 'highlights', 'aria-label': 'Highlights' }, i.facts.map((f) => el('li', { text: f }))) : null,
-        moreInfo(i),
-        el('div', { class: 'actions' }, el('button', {
+        el('div', { class: 'idea-row' }, moreInfo(i), el('button', {
           type: 'button', class: added ? '' : 'primary', disabled: added, text: added ? 'Added' : 'Add',
           'aria-label': (added ? 'Added ' : 'Add ') + i.name,
           onclick: (e) => { e.currentTarget.disabled = true; store.add('places', { name: i.name, type: i.type, loc: { lat: i.lat, lng: i.lng }, notes: ideaNotes(i), link: i.link, mustSee: true }); },

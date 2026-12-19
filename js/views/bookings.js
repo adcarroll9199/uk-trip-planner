@@ -1,6 +1,8 @@
 import { el, copyText, linkOrText } from '../ui.js';
+import { icon } from '../icons.js';
 import { editItem } from '../edit.js';
 
+const KIND = { lodging: 'lodging', flights: 'flight', cars: 'car' };
 const TABS = [['lodging', 'Lodging'], ['flights', 'Flights'], ['cars', 'Car']];
 let current = 'lodging'; // Lodging opens first
 
@@ -61,7 +63,7 @@ export function render(root, store, ctx) {
   for (const x of items) {
     const d = describe[current](x);
     const card = el('article', { class: 'card', tabindex: 0, role: 'button', 'aria-label': 'Edit ' + d.title, onclick: () => editItem(store, current, x) },
-      el('h3', { text: d.title }),
+      el('h3', {}, el('span', { class: 'kind' }, icon(KIND[current], 18)), d.title),
       d.lines.filter(Boolean).map((l) => el('div', { class: 'line', text: l })),
     );
     card.addEventListener('keydown', (e) => { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); } });

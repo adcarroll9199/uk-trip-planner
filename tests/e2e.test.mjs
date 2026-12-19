@@ -259,6 +259,22 @@ describe('bookings, todo, places', () => {
     await page.context().close();
   });
 
+  test('ideas: guidebook cards (tag, one action row) and underlined sub-tabs', async () => {
+    const page = await demoPage();
+    await tab(page, 'Places');
+    await page.getByRole('button', { name: 'Ideas' }).click();
+    assert.equal((await page.locator('.card', { hasText: 'Stonehenge' }).locator('.tag').textContent()).trim(), 'History');
+    assert.equal((await page.locator('.card', { hasText: 'Borough Market' }).locator('.tag').textContent()).trim(), 'Food');
+    const row = page.locator('.card', { hasText: 'Stonehenge' }).locator('.idea-row');
+    assert.equal(await row.locator('a.more-info').count(), 1);
+    assert.equal(await row.getByRole('button', { name: 'Add Stonehenge' }).count(), 1);
+    const active = page.locator('.subtabs button[aria-pressed="true"]');
+    assert.equal(await active.textContent(), 'Ideas');
+    const bw = await active.evaluate((b) => parseFloat(getComputedStyle(b).borderBottomWidth));
+    assert.ok(bw >= 2, 'active sub-tab underline ' + bw);
+    await page.context().close();
+  });
+
   test('xss: place name renders literally', async () => {
     const name = '<img src=x onerror=alert(1)>';
     const page = await demoPage({ places: [{ name, type: 'sight' }] });
