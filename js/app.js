@@ -8,11 +8,12 @@ import { render as renderTodo } from './views/todo.js';
 import { render as renderPlaces } from './views/places.js';
 import { render as renderToday } from './views/today.js';
 import { render as renderItinerary } from './views/itinerary.js';
+import { icon } from './icons.js';
 import * as mapView from './views/map.js';
 
 export const TABS = [
-  ['today', 'Today', '☀'], ['itinerary', 'Itinerary', '☰'], ['map', 'Map', '⌖'],
-  ['bookings', 'Bookings', '✈'], ['places', 'Places', '★'], ['todo', 'To-do', '✓'], ['settings', 'Settings', '⚙'],
+  ['today', 'Today', 'today'], ['itinerary', 'Itinerary', 'itinerary'], ['map', 'Map', 'map'],
+  ['bookings', 'Bookings', 'bookings'], ['places', 'Places', 'places'], ['todo', 'To-do', 'todo'], ['settings', 'Settings', 'settings'],
 ];
 const EMPTY = {
   today: 'Nothing to show yet.', itinerary: 'No itinerary yet.', map: 'The map is coming soon.',
@@ -78,11 +79,11 @@ async function boot(code) {
   let currentTab = 'today';
 
   function buildNav() {
-    nav.replaceChildren(...TABS.map(([key, label, icon]) => el('a', {
+    nav.replaceChildren(...TABS.map(([key, label, iconName]) => el('a', {
       href: '#', 'data-tab': key, class: key === currentTab ? 'active' : '',
       'aria-current': key === currentTab ? 'page' : null,
       onclick: (e) => { e.preventDefault(); currentTab = key; render(); },
-    }, el('span', { class: 'icon', 'aria-hidden': 'true', text: icon }), el('span', { class: 'label', text: label }))));
+    }, el('span', { class: 'icon', 'aria-hidden': 'true' }, icon(iconName, 22)), el('span', { class: 'label', text: label }))));
   }
 
   function render() {

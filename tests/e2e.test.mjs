@@ -91,6 +91,17 @@ describe('app shell', () => {
     await page.context().close();
   });
 
+  test('nav: drawn icons, no emoji', async () => {
+    const page = await newPage();
+    await page.addInitScript(() => localStorage.setItem('tripName:demo', 'Traveler 1'));
+    await page.goto(base + '#demo');
+    await page.locator('#nav a').first().waitFor();
+    assert.equal(await page.locator('#nav a').count(), 7);
+    for (const a of await page.locator('#nav a').all()) assert.equal(await a.locator('svg').count(), 1);
+    assert.doesNotMatch(await page.locator('#nav').textContent(), /[☀☰⌖✈★✓⚙]/);
+    await page.context().close();
+  });
+
   test('tab bar is at the bottom on a phone, side nav on desktop', async () => {
     const page = await newPage({ viewport: { width: 390, height: 844 } });
     await page.addInitScript(() => localStorage.setItem('tripName:demo', 'Traveler 1'));
